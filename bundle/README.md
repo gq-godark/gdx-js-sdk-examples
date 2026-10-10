@@ -59,7 +59,7 @@ The OS environment always wins over `.env`.
 7. **Read a position** — `npm run full-trader-rest` (`getPositions`) or the `positions` channel in `npm run full-trader`.
 8. **Cancel** — by the returned order id.
 
-Client-order ids register only after a successful WebSocket place. REST place does not register them. A 400 from `POST /orders/_register_coid` is a failure.
+A bot-generated client-order id is sealed inside the encrypted place. The sequencer owns the live mapping. There is no `POST /orders/_register_coid`. If the place outcome is unknown, query Get Order by that client id before retrying, then cancel the returned venue order id. Disconnect does not cancel resting orders.
 
 ## 5) Scripts
 

@@ -73,7 +73,7 @@ Follow the examples in this order against the hosted edge (`wss://api.godark-dex
 7. **Read a position** — `npm run full-trader-rest` calls `getPositions`, or subscribe to `positions` in `npm run full-trader`.
 8. **Cancel** — quickstart calls `cancelOrder` on the order id just placed; the REST trader does the same.
 
-A client-order id is registered only after a successful WebSocket place (`POST /orders/_register_coid`). REST place does not register one. A 400 from that endpoint is a failure.
+A bot-generated client-order id is sealed inside the encrypted place. The sequencer owns the live mapping. There is no `POST /orders/_register_coid`. If the place outcome is unknown, query Get Order by that client id before retrying, then cancel the returned venue order id. Disconnect does not cancel resting orders.
 
 ## Install
 
