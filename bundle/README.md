@@ -53,7 +53,7 @@ The OS environment always wins over `.env`.
 1. **Install** — `npm install`.
 2. **Environment names** — `GODARK_API_KEY_ID`, `GODARK_API_SECRET`, `GODARK_PASSPHRASE` (optional `GODARK_EDGE_URL`, `GODARK_REST_URL`).
 3. **REST auth** — `npm run rest-client` (`client_credentials` token).
-4. **WebSocket login** — `npm run quickstart` logs in with that access token, not `key:secret:passphrase`.
+4. **WebSocket login** — `npm run quickstart` uses signed key-pair login and opens the HPKE session.
 5. **Subscribe** — `orders`, `positions`, `volume`, `open_interest`, `funding_rate`. Trades and L2 order book are not on `/ws/v1`.
 6. **Place** — decimal strings only (`"0.001"`, `"67500.5"`). Samples use post-only `LIMIT` orders at least 500 away from the live mark, then cancel. `slippageBps` only on `MARKET` and `STOP_MARKET`. Peg is incompatible with post-only.
 7. **Read a position** — `npm run full-trader-rest` (`getPositions`) or the `positions` channel in `npm run full-trader`.

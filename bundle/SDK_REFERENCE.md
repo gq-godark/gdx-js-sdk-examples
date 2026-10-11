@@ -52,7 +52,7 @@ Use `.env.example` as the template for your local `.env`. The OS environment alw
 | Method        | Signature                                                   | Purpose                                              |
 |---------------|-------------------------------------------------------------|------------------------------------------------------|
 | constructor   | `new GodarkClient(opts: GodarkClientOptions)`               | Construct the client                                 |
-| `connect`     | `connect(): Promise<void>`                                  | Mint a REST `client_credentials` access token, WebSocket-login with that token, then HPKE session |
+| `connect`     | `connect(): Promise<void>`                                  | Sign the key-pair WebSocket login, then open the HPKE session |
 | `disconnect`  | `disconnect(): Promise<void>`                               | Graceful disconnect                                  |
 | `account`     | `readonly account: string \| undefined`                     | Authenticated Solana L2 account                      |
 

@@ -67,7 +67,7 @@ Follow the examples in this order against the hosted edge (`wss://api.godark-dex
 1. **Install** — `npm install` (vendored `@godark/sdk` plus public devDependencies).
 2. **Environment names** — copy `.env.example` to `.env` and set `GODARK_API_KEY_ID`, `GODARK_API_SECRET`, and `GODARK_PASSPHRASE`. Optional: `GODARK_EDGE_URL`, `GODARK_REST_URL`, `GDX_HPKE_STATIC_PUBLIC_KEY`.
 3. **REST auth** — `npm run rest-client` mints a `client_credentials` access token and reads public funding, open interest, and volume, then account snapshots.
-4. **WebSocket login** — `npm run quickstart` uses that same REST access token on the socket. The login frame is the token, not `key:secret:passphrase`.
+Key-pair WebSocket login signs `{timestamp}GET/ws/v1` with HMAC-SHA256 and sends `api_key`, passphrase, timestamp, and signature. It does not mint or use a REST access token. REST clients authenticate separately through `POST /api/v1/auth/token`.
 5. **Subscribe** — channels on this edge are `orders`, `positions`, `volume`, `open_interest`, and `funding_rate`. Trades and the L2 order book are not on `/ws/v1`.
 6. **Place** — prices, sizes, quote notional, min fill, trigger, take-profit, and stop-loss are decimal strings (`"0.001"`, `"67500.5"`). Numbers are rejected. These samples place post-only `LIMIT` orders priced off the live mark (at least 500 away) and cancel them. `slippageBps` is only for `MARKET` and `STOP_MARKET`. `PEG` cannot be combined with post-only.
 7. **Read a position** — `npm run full-trader-rest` calls `getPositions`, or subscribe to `positions` in `npm run full-trader`.
@@ -114,7 +114,7 @@ npm run full-trader-rest
 
 | Sample                | Source                              | Purpose                                                                                                                              |
 |-----------------------|-------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------|
-| `quickstart`          | `examples/quickstart.ts`            | REST-token WebSocket login → `subscribe(['orders'])` → LIMIT sell with decimal-string price → cancel |
+| `quickstart`          | `examples/quickstart.ts`            | Signed key-pair WebSocket login → `subscribe(['orders'])` → LIMIT sell with decimal-string price → cancel |
 | `full-trader-example` | `examples/full-trader-example.ts`   | Private streams (`orders`, `positions`, `funding_rate`), post-only place / modify / cancel, mass-quote / batch-cancel |
 | `rest-client-example` | `examples/rest-client-example.ts`   | Public REST reads, auth, encrypted account/open-orders snapshots |
 | `full-trader-rest`    | `examples/full-trader-rest.ts`      | One-shot HPKE REST snapshots plus place / modify / cancel round trip |

@@ -83,7 +83,7 @@ To consume `@godark/sdk` from your own project outside this repo:
 | Method       | Signature                                                       | Purpose                                       |
 |--------------|-----------------------------------------------------------------|-----------------------------------------------|
 | constructor  | `new GodarkClient(opts: GodarkClientOptions)`                   | Construct the client                          |
-| `connect`    | `connect(): Promise<void>`                                      | Mint a REST `client_credentials` access token, then WebSocket login with that token (not `key:secret:passphrase`) + HPKE session |
+| `connect`    | `connect(): Promise<void>`                                      | Sign the key-pair WebSocket login, then open the HPKE session |
 | `disconnect` | `disconnect(): Promise<void>`                                   | Graceful disconnect                           |
 | `account`    | `readonly account: string \| undefined`                         | Authenticated Solana L2 account               |
 
