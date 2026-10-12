@@ -52,8 +52,8 @@ The OS environment always wins over `.env`.
 
 1. **Install** — `npm install`.
 2. **Environment names** — `GODARK_API_KEY_ID`, `GODARK_API_SECRET`, `GODARK_PASSPHRASE` (optional `GODARK_EDGE_URL`, `GODARK_REST_URL`).
-3. **REST auth** — `npm run rest-client` (`client_credentials` token).
-4. **WebSocket login** — `npm run quickstart` uses signed key-pair login and opens the HPKE session.
+3. **REST** — `npm run rest-client` signs protected calls with the API key. Set `GODARK_ACCOUNT`. There is no access-token endpoint.
+4. **WebSocket login** — `npm run quickstart` signs `GET /ws/v1` and opens the HPKE session.
 5. **Subscribe** — `orders`, `positions`, `volume`, `open_interest`, `funding_rate`. Trades and L2 order book are not on `/ws/v1`.
 6. **Place** — decimal strings only (`"0.001"`, `"67500.5"`). Samples use post-only `LIMIT` orders at least 500 away from the live mark, then cancel. `slippageBps` only on `MARKET` and `STOP_MARKET`. Peg is incompatible with post-only.
 7. **Read a position** — `npm run full-trader-rest` (`getPositions`) or the `positions` channel in `npm run full-trader`.
@@ -72,7 +72,7 @@ Available scripts (see `package.json`):
 
 | Script                    | Source                              | What it does                                                                    |
 |---------------------------|-------------------------------------|---------------------------------------------------------------------------------|
-| `npm run quickstart`      | `examples/quickstart.ts`            | Token login → subscribe orders → decimal-string limit sell → cancel             |
+| `npm run quickstart`      | `examples/quickstart.ts`            | Signed login → subscribe orders → LIMIT sell → get order → cancel |
 | `npm run full-trader`     | `examples/full-trader-example.ts`   | `orders` / `positions` / `funding_rate`, place/modify/cancel, mass-quote / batch-cancel |
 | `npm run rest-client`     | `examples/rest-client-example.ts`   | Public REST reads, auth, and encrypted snapshots                                |
 | `npm run full-trader-rest` | `examples/full-trader-rest.ts`     | One-shot HPKE REST snapshots plus place/modify/cancel                           |

@@ -126,6 +126,7 @@ async function main(): Promise<void> {
           price: sellPx,
           quantity: MAX_DEMO_QTY,
           postOnly: true,
+          clientOrderId: 'js-examples-quickstart',
           confirmation: 'ack',
         }),
       recover,
@@ -135,6 +136,8 @@ async function main(): Promise<void> {
     }
     orderId = ack.orderId;
     console.log(`Place OK -- order_id=${ack.orderId} (post-only SELL @ ${sellPx}, mark=${mark})`);
+    const row = await client.getOrderByClientOrderId('js-examples-quickstart');
+    console.log(`getOrderByClientOrderId ${row.orderId} status=${row.status}`);
 
     await sleep(CANCEL_DELAY_MS);
 

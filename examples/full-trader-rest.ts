@@ -35,35 +35,27 @@ async function main(): Promise<void> {
   const kid = envFirst(['GODARK_API_KEY_ID', 'GDX_API_KEY_ID']);
   const secret = envFirst(['GODARK_API_SECRET', 'GDX_API_SECRET']);
   const passphrase = envFirst(['GODARK_PASSPHRASE', 'GDX_PASSPHRASE']);
-  const legacy = envFirst(['GODARK_API_KEY', 'GDX_API_KEY']);
-
-  const client =
-    kid && secret && passphrase
-      ? new GodarkRestClient({
-          apiKeyId: kid,
-          apiSecret: secret,
-          passphrase,
-          restBaseUrl,
-        })
-      : legacy
-        ? new GodarkRestClient({ apiKey: legacy, restBaseUrl })
-        : null;
-  if (!client) {
+  const account = envFirst(['GODARK_ACCOUNT', 'GDX_ACCOUNT']);
+  if (!kid || !secret || !passphrase || !account) {
     console.error(
-      'Set GODARK_API_KEY_ID, GODARK_API_SECRET and GODARK_PASSPHRASE (or GODARK_API_KEY for localnet)',
+      'Set GODARK_API_KEY_ID, GODARK_API_SECRET, GODARK_PASSPHRASE, and GODARK_ACCOUNT (localnet: 4uQeVj5tqViQh7yWWGStvkEG1Zmhx6uasJtWCJziofM)',
     );
     process.exit(1);
   }
+  const client = new GodarkRestClient({
+    apiKeyId: kid,
+    apiSecret: secret,
+    passphrase,
+    account,
+    restBaseUrl,
+  });
 
   let orderId: string | undefined;
   let failed = false;
   try {
     const mark = await resolveLiveMark(SYMBOL);
     await client.connect();
-    console.log('identity', {
-      account: client.authenticatedAccount,
-      tokenScope: client.tokenScope,
-    });
+    console.log('identity', { account: client.authenticatedAccount });
 
     const openOrders = await client.getOpenOrders();
     console.log('open_orders', openOrders.rows.length);
@@ -73,17 +65,23 @@ async function main(): Promise<void> {
     console.log('account', account.summary?.totalCollateral);
 
     const price = postOnlyBuyPrice(mark);
+    const clientOrderId = 'js-examples-rest-demo';
     const ack = await client.placeOrder(SYMBOL, 'BUY', {
       type: 'LIMIT',
       quantity: MAX_DEMO_QTY,
       price,
       postOnly: true,
+      clientOrderId,
     });
     if (!ack.success || !ack.orderId) {
       throw new Error('REST place did not return an order id');
     }
     orderId = ack.orderId;
     console.log('placed', ack.orderId, `post-only BUY @ ${price} mark=${mark}`);
+    const byClient = await client.getOrderByClientOrderId(clientOrderId);
+    console.log('getOrderByClientOrderId', byClient.orderId, byClient.status);
+    const byId = await client.getOrder(ack.orderId);
+    console.log('getOrder', byId.orderId, byId.status);
 
     await sleep(CANCEL_DELAY_MS);
 

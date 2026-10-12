@@ -10,7 +10,7 @@
  *   GODARK_API_SECRET / GDX_API_SECRET
  *   GODARK_PASSPHRASE / GDX_PASSPHRASE
  *   GODARK_REST_URL / GDX_REST_URL (optional; else GODARK_EDGE_URL / GDX_EDGE_URL)
- *   GODARK_ACCOUNT / GDX_ACCOUNT (optional account fallback for local auth)
+ *   GODARK_ACCOUNT / GDX_ACCOUNT (required; localnet 4uQeVj5tqViQh7yWWGStvkEG1Zmhx6uasJtWCJziofM)
  */
 import { GodarkRestClient } from '@godark/sdk';
 
@@ -31,12 +31,18 @@ async function main(): Promise<void> {
 
   const restBaseUrl = restBaseFromEnv();
   const account = envFirst(['GODARK_ACCOUNT', 'GDX_ACCOUNT']);
+  if (!account) {
+    console.error(
+      'Set GODARK_ACCOUNT (localnet dev account 4uQeVj5tqViQh7yWWGStvkEG1Zmhx6uasJtWCJziofM). The edge does not return an account.',
+    );
+    process.exit(1);
+  }
   const client = new GodarkRestClient({
     apiKeyId,
     apiSecret,
     passphrase,
+    account,
     ...(restBaseUrl ? { restBaseUrl } : {}),
-    ...(account ? { account } : {}),
   });
 
   try {
@@ -49,11 +55,10 @@ async function main(): Promise<void> {
     const symCount = Array.isArray(syms) ? syms.length : 0;
     console.log(`volume: total_24h=${vol.total_volume_24h ?? '?'} symbols=${symCount}`);
 
-    console.log('connecting (REST auth/token)...');
+    console.log('connecting (HMAC-signed REST; account from GODARK_ACCOUNT)...');
     await client.connect();
     console.log('identity', {
       account: client.authenticatedAccount,
-      tokenScope: client.tokenScope,
     });
 
     const positions = await client.getPositions();

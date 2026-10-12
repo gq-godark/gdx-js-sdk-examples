@@ -52,11 +52,15 @@ Against a local stack, set in `.env`:
 
 ```bash
 GODARK_EDGE_URL=ws://127.0.0.1:13300
-GODARK_API_KEY=test-key-1
+GODARK_REST_URL=http://127.0.0.1:13300
+GODARK_API_KEY_ID=gdk_...
+GODARK_API_SECRET=...
+GODARK_PASSPHRASE=...
+GODARK_ACCOUNT=4uQeVj5tqViQh7yWWGStvkEG1Zmhx6uasJtWCJziofM
 GDX_HPKE_STATIC_PUBLIC_KEY=1d61f116451fdfda1aa4aaf50b7200c3b362d0445bfa2d7ef1f80b3b8881a533
 ```
 
-Fund the default user: `gdx fund 00000000-0000-4000-8000-000000000001`. Copy `VITE_GDX_HPKE_STATIC_PUBKEY` from `gdx-web/.env.localnet` if your pin differs.
+REST signs each protected request. WebSocket login signs `GET /ws/v1`. Copy `VITE_GDX_HPKE_STATIC_PUBKEY` from `gdx-web/.env.localnet` if your pin differs.
 
 The OS environment always wins over `.env`.
 
@@ -66,8 +70,8 @@ Follow the examples in this order against the hosted edge (`wss://api.godark-dex
 
 1. **Install** — `npm install` (vendored `@godark/sdk` plus public devDependencies).
 2. **Environment names** — copy `.env.example` to `.env` and set `GODARK_API_KEY_ID`, `GODARK_API_SECRET`, and `GODARK_PASSPHRASE`. Optional: `GODARK_EDGE_URL`, `GODARK_REST_URL`, `GDX_HPKE_STATIC_PUBLIC_KEY`.
-3. **REST auth** — `npm run rest-client` mints a `client_credentials` access token and reads public funding, open interest, and volume, then account snapshots.
-Key-pair WebSocket login signs `{timestamp}GET/ws/v1` with HMAC-SHA256 and sends `api_key`, passphrase, timestamp, and signature. It does not mint or use a REST access token. REST clients authenticate separately through `POST /api/v1/auth/token`.
+3. **REST** — `npm run rest-client` reads public funding, open interest, and volume, then signs protected snapshots. Set `GODARK_ACCOUNT` (localnet dev account `4uQeVj5tqViQh7yWWGStvkEG1Zmhx6uasJtWCJziofM`). There is no `POST /api/v1/auth/token`.
+4. **WebSocket login** — key-pair login signs `{timestamp}GET/ws/v1` with HMAC-SHA256 (empty body, key = raw SHA-256 of the API secret) and sends `api_key`, passphrase, timestamp, and signature.
 5. **Subscribe** — channels on this edge are `orders`, `positions`, `volume`, `open_interest`, and `funding_rate`. Trades and the L2 order book are not on `/ws/v1`.
 6. **Place** — prices, sizes, quote notional, min fill, trigger, take-profit, and stop-loss are decimal strings (`"0.001"`, `"67500.5"`). Numbers are rejected. These samples place post-only `LIMIT` orders priced off the live mark (at least 500 away) and cancel them. `slippageBps` is only for `MARKET` and `STOP_MARKET`. `PEG` cannot be combined with post-only.
 7. **Read a position** — `npm run full-trader-rest` calls `getPositions`, or subscribe to `positions` in `npm run full-trader`.
