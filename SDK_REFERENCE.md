@@ -187,7 +187,11 @@ The same `TransportOptions` shape used by `GodarkClient` is accepted by the `Mar
 | `orderId`, `account`, `symbolId`                        | identifiers                   | —                                                    |
 | `side`                                                  | `Side`                        | `'BUY'` / `'SELL'`                                   |
 | `status`, `updateType`                                  | `OrderStatus`, `OrderUpdateType` | Final state vs. lifecycle event                   |
-| `price`, `quantity`, `filledQty`, `remainingQty`, `cumFill` | `string`                  | Decimal strings to preserve precision                |
+| `price`                                                 | `string`                  | Submitted limit (working price). Exact decimal string. Distinct from `avgFillPrice` (execution VWAP). |
+| `avgFillPrice?`                                         | `string`                  | Execution VWAP. Optional exact decimal string; absent until the sequencer has a fill. |
+| `tradingFee?`                                           | `string`                  | Optional exact decimal string. Negative values are maker rebates. Absent when the sequencer omits the field. |
+| `realizedPnl?`                                          | `string`                  | Optional exact decimal string. Opening fills may omit realized PnL. Absent when the sequencer omits the field. |
+| `quantity`, `filledQty`, `remainingQty`, `cumFill`      | `string`                  | Decimal strings to preserve precision                |
 | `cancelReason?`                                         | `CancelReason`                | Set on cancel updates                                |
 | `rejectReason?`                                         | `string`                      | Set on `'REJECTED'` updates                          |
 | `correlationId`                                         | `number`                      | Echoes the client-side request id                    |

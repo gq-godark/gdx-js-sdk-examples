@@ -123,10 +123,12 @@ After `connect()`, `authenticatedAccount` exposes the canonical Solana account i
 | Type             | Notable fields                                                                                                                                                |
 |------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | `OrderAck`       | `orderId`, `success`, `sequence`, `errorCode?: string`, `error?: string`                                                                                      |
-| `OrderUpdate`    | `orderId`, `account`, `symbolId`, `side`, `status`, `updateType`, `price`, `quantity`, `filledQty`, `remainingQty`, `cumFill`, `cancelReason?`, `timestamp`   |
+| `OrderUpdate`    | `orderId`, `account`, `symbolId`, `side`, `status`, `updateType`, `price`, `avgFillPrice?`, `tradingFee?`, `realizedPnl?`, `quantity`, `filledQty`, `remainingQty`, `cumFill`, `cancelReason?`, `timestamp`   |
 | `PositionUpdate` | `account`, `symbolId`, `side`, `updateType`, `size`, `entryPrice`, `previousSize`, `fillPrice`, `fillQty`, `correlationId`, `timestamp`                       |
 
-All numeric fields that may overflow `Number.MAX_SAFE_INTEGER` (e.g. `orderId`, `price`, `quantity`, `filledQty`) are returned as decimal strings; convert with `BigInt(...)` when you need arithmetic.
+All numeric fields that may overflow `Number.MAX_SAFE_INTEGER` (e.g. `orderId`, `quantity`, `filledQty`) are returned as decimal strings; convert with `BigInt(...)` when you need arithmetic.
+
+`OrderUpdate.price` is the submitted limit (working price). `avgFillPrice` is the execution VWAP. `avgFillPrice`, `tradingFee`, and `realizedPnl` are optional exact decimal strings — keep them as returned, do not convert them to numbers. A negative `tradingFee` is a maker rebate. Opening fills may omit `realizedPnl`.
 
 ## Enums
 

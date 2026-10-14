@@ -98,6 +98,9 @@ function onOrder(update: OrderUpdate): void {
     update.cancelReason ? `cancel_reason=${update.cancelReason}` : "",
     update.reduceOnly ? "reduce_only=true" : "",
     update.postOnly ? "post_only=true" : "",
+    update.avgFillPrice !== undefined ? `avgFillPrice=${update.avgFillPrice}` : "",
+    update.tradingFee !== undefined ? `tradingFee=${update.tradingFee}` : "",
+    update.realizedPnl !== undefined ? `realizedPnl=${update.realizedPnl}` : "",
   ]
     .filter(Boolean)
     .join("  ");
