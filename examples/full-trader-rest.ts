@@ -65,7 +65,7 @@ async function main(): Promise<void> {
     console.log('account', account.summary?.totalCollateral);
 
     const price = postOnlyBuyPrice(mark);
-    const clientOrderId = 'js-examples-rest-demo';
+    const clientOrderId = `js-examples-rest-${Date.now()}`;
     const ack = await client.placeOrder(SYMBOL, 'BUY', {
       type: 'LIMIT',
       quantity: MAX_DEMO_QTY,

@@ -106,6 +106,7 @@ async function main(): Promise<void> {
   client.onReconnect(() => console.warn('RECONNECTED — channels restored'));
   let orderId: string | undefined;
   let failed = false;
+  const clientOrderId = `js-examples-quickstart-${Date.now()}`;
 
   try {
     await client.connect();
@@ -126,7 +127,7 @@ async function main(): Promise<void> {
           price: sellPx,
           quantity: MAX_DEMO_QTY,
           postOnly: true,
-          clientOrderId: 'js-examples-quickstart',
+          clientOrderId,
           confirmation: 'ack',
         }),
       recover,
@@ -136,7 +137,7 @@ async function main(): Promise<void> {
     }
     orderId = ack.orderId;
     console.log(`Place OK -- order_id=${ack.orderId} (post-only SELL @ ${sellPx}, mark=${mark})`);
-    const row = await client.getOrderByClientOrderId('js-examples-quickstart');
+    const row = await client.getOrderByClientOrderId(clientOrderId);
     console.log(`getOrderByClientOrderId ${row.orderId} status=${row.status}`);
 
     await sleep(CANCEL_DELAY_MS);
