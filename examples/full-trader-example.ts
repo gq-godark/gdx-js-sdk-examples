@@ -5,8 +5,9 @@
  *
  * Environment (optional overrides; GODARK_* first, then GDX_*):
  *   GODARK_EDGE_URL / GDX_EDGE_URL (default Environment.Testnet)
- *   GODARK_API_KEY_ID / GDX_API_KEY_ID, GODARK_PRIVATE_KEY / GDX_PRIVATE_KEY
- *   GODARK_PASSPHRASE / GDX_PASSPHRASE
+ *   GODARK_API_KEY_ID / GDX_API_KEY_ID
+ *   GODARK_PRIVATE_KEY / GDX_PRIVATE_KEY (PKCS#8 PEM), or
+ *   GODARK_PRIVATE_KEY_PATH / GDX_PRIVATE_KEY_PATH (PEM file)
  *   GODARK_HPKE_STATIC_PUBLIC_KEY / GDX_HPKE_STATIC_PUBLIC_KEY (optional
  *   GODARK_TLS_SKIP_VERIFY / GDX_TLS_SKIP_VERIFY
  */
@@ -33,7 +34,9 @@ import {
   postOnlyBuyPrice,
   postOnlySellPrice,
   printOrderError,
+  privateKeyFromEnv,
   resolveLiveMark,
+  resolveTickSize,
   sleep,
 } from './dotenv.js';
 
@@ -43,8 +46,6 @@ const SYMBOL = 'BTC-USDC-PERP';
 const STREAM_BUFFER = 256;
 
 const DEFAULT_API_KEY_ID = 'YOUR_API_KEY_ID';
-const DEFAULT_API_SECRET = 'YOUR_API_SECRET';
-const DEFAULT_API_PASSPHRASE = 'YOUR_API_PASSPHRASE';
 
 function envTruthy(names: readonly string[]): boolean {
   const v = envFirst(names, '').toLowerCase();
@@ -153,17 +154,16 @@ function makeClient(): GodarkClient {
     });
   }
   const kid = envFirst(['GODARK_API_KEY_ID', 'GDX_API_KEY_ID'], DEFAULT_API_KEY_ID);
-  const secret = envFirst(['GODARK_PRIVATE_KEY', 'GDX_PRIVATE_KEY'], DEFAULT_API_SECRET);
-  if (kid === DEFAULT_API_KEY_ID || secret === DEFAULT_API_SECRET) {
+  const privateKey = privateKeyFromEnv();
+  if (kid === DEFAULT_API_KEY_ID || !privateKey) {
     throw new GodarkError(
-      'Set GODARK_API_KEY_ID/GODARK_PRIVATE_KEY or legacy GODARK_API_KEY',
+      'Set GODARK_API_KEY_ID and GODARK_PRIVATE_KEY (or GODARK_PRIVATE_KEY_PATH), or legacy GODARK_API_KEY',
     );
   }
   return new GodarkClient({
     ...common,
     apiKeyId: kid,
-    apiSecret: secret,
-    
+    privateKey,
   });
 }
 
@@ -197,7 +197,7 @@ async function withReconnect<T>(
 
 async function cancelViaRest(orderId: string): Promise<void> {
   const kid = envFirst(['GODARK_API_KEY_ID', 'GDX_API_KEY_ID']);
-  const secret = envFirst(['GODARK_PRIVATE_KEY', 'GDX_PRIVATE_KEY']);
+  const privateKey = privateKeyFromEnv();
   const legacy = envFirst(['GODARK_API_KEY', 'GDX_API_KEY']);
   const restBase = envFirst(['GODARK_REST_URL', 'GDX_REST_URL'], '') || undefined;
   const edge = envFirst(['GODARK_EDGE_URL', 'GDX_EDGE_URL'], '');
@@ -208,11 +208,10 @@ async function cancelViaRest(orderId: string): Promise<void> {
       : undefined);
   const account = envFirst(['GODARK_ACCOUNT', 'GDX_ACCOUNT'], '') || undefined;
   const rest =
-    kid && secret
+    kid && privateKey
       ? new GodarkRestClient({
           apiKeyId: kid,
-          apiSecret: secret,
-          
+          privateKey,
           ...(restBaseUrl ? { restBaseUrl } : {}),
           ...(account ? { account } : {}),
         })
@@ -250,6 +249,7 @@ async function runStrategy(): Promise<void> {
   client.onReconnect(onReconnect);
 
   let mark: number;
+  const tick = await resolveTickSize(SYMBOL);
   try {
     mark = await resolveLiveMark(SYMBOL);
   } catch (e: unknown) {
@@ -290,7 +290,7 @@ async function runStrategy(): Promise<void> {
     // WebSocket. This reference flow avoids changing account configuration.
     console.log('Skipping leverage mutation in the reference flow.');
 
-    const buyPx = postOnlyBuyPrice(mark);
+    const buyPx = postOnlyBuyPrice(mark, 0, tick);
     console.log(`Placing post-only BUY @ ${buyPx} qty=${MAX_DEMO_QTY} (mark=${mark})...`);
     const buyAck: OrderAck = await client.placeOrder({
       symbol: SYMBOL,
@@ -308,7 +308,7 @@ async function runStrategy(): Promise<void> {
     console.log(`BUY placed: order_id=${buyAck.orderId}  sequence=${buyAck.sequence}`);
 
     await sleep(CANCEL_DELAY_MS);
-    const modifyPx = postOnlyBuyPrice(mark, 100);
+    const modifyPx = postOnlyBuyPrice(mark, 100, tick);
     console.log(`Modifying order price to ${modifyPx}...`);
     const modAck = await client.modifyOrder(buyAck.orderId, SYMBOL, {
       newPrice: modifyPx,
@@ -317,7 +317,7 @@ async function runStrategy(): Promise<void> {
     console.log(`Modified: order_id=${modAck.orderId}`);
 
     await sleep(CANCEL_DELAY_MS);
-    const sellPx = postOnlySellPrice(mark);
+    const sellPx = postOnlySellPrice(mark, tick);
     console.log(`Placing post-only SELL @ ${sellPx}...`);
     const sellAck = await client.placeOrder({
       symbol: SYMBOL,
@@ -345,9 +345,9 @@ async function runStrategy(): Promise<void> {
     // cancelled below, including via batchCancel.
     console.log(`Mass-quoting a 3-level post-only BUY ladder, mark=${mark.toFixed(2)}...`);
     const ladder: MassQuoteLegInput[] = [
-      { side: 'BUY', price: postOnlyBuyPrice(mark, 0), quantity: MAX_DEMO_QTY },
-      { side: 'BUY', price: postOnlyBuyPrice(mark, 200), quantity: MAX_DEMO_QTY },
-      { side: 'BUY', price: postOnlyBuyPrice(mark, 400), quantity: MAX_DEMO_QTY },
+      { side: 'BUY', price: postOnlyBuyPrice(mark, 0, tick), quantity: MAX_DEMO_QTY },
+      { side: 'BUY', price: postOnlyBuyPrice(mark, 200, tick), quantity: MAX_DEMO_QTY },
+      { side: 'BUY', price: postOnlyBuyPrice(mark, 400, tick), quantity: MAX_DEMO_QTY },
     ];
     const mq = await withReconnect(client, () =>
       client.massQuote(SYMBOL, ladder, true),

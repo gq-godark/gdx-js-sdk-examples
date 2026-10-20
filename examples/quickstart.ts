@@ -1,7 +1,7 @@
 /**
  * GoDark SDK — Quickstart
  *
- * WebSocket login (REST access token), subscribe to orders, place a
+ * Ed25519-signed WebSocket login, subscribe to orders, place a
  * post-only limit sell at least 500 above the live mark, then cancel.
  * Read positions with `npm run full-trader-rest` (`getPositions`) or the
  * `positions` channel.
@@ -9,7 +9,7 @@
  *   npm run quickstart
  *
  * Environment:
- *   GODARK_API_KEY_ID, GODARK_PRIVATE_KEY, GODARK_PASSPHRASE
+ *   GODARK_API_KEY_ID, GODARK_PRIVATE_KEY (PKCS#8 PEM) or GODARK_PRIVATE_KEY_PATH
  *   (legacy GDX_* aliases accepted when GODARK_* is unset)
  *   GODARK_EDGE_URL (optional; default Environment.Testnet)
  *   GODARK_ACCOUNT / GDX_ACCOUNT (optional account fallback for local auth)
@@ -30,7 +30,9 @@ import {
   loadDotenv,
   postOnlySellPrice,
   printOrderError,
+  privateKeyFromEnv,
   resolveLiveMark,
+  resolveTickSize,
   sleep,
 } from './dotenv.js';
 
@@ -83,17 +85,18 @@ async function main(): Promise<void> {
     });
   } else {
     const apiKeyId = envFirst(['GODARK_API_KEY_ID', 'GDX_API_KEY_ID']);
-    const apiSecret = envFirst(['GODARK_PRIVATE_KEY', 'GDX_PRIVATE_KEY']);
-    if (!apiKeyId || !apiSecret) {
+    const privateKey = privateKeyFromEnv();
+    if (!apiKeyId || !privateKey) {
       console.error(
-        'Set GODARK_API_KEY_ID/GODARK_PRIVATE_KEY or legacy GODARK_API_KEY',
+        'Set GODARK_API_KEY_ID and GODARK_PRIVATE_KEY (or GODARK_PRIVATE_KEY_PATH), or legacy GODARK_API_KEY',
       );
       process.exit(1);
     }
-    Object.assign(clientOpts, { apiKeyId, apiSecret });
+    Object.assign(clientOpts, { apiKeyId, privateKey });
   }
 
   let mark: number;
+  const tick = await resolveTickSize(SYMBOL);
   try {
     mark = await resolveLiveMark(SYMBOL);
   } catch (err) {
@@ -113,7 +116,7 @@ async function main(): Promise<void> {
 
     await client.subscribe(['orders']);
 
-    const sellPx = postOnlySellPrice(mark);
+    const sellPx = postOnlySellPrice(mark, tick);
     const recover = () => recoverSession(client);
 
     const ack = await withOneRetry(

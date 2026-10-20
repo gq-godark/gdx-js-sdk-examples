@@ -7,23 +7,23 @@
  *
  * Environment (GODARK_* wins, then GDX_*):
  *   GODARK_API_KEY_ID / GDX_API_KEY_ID
- *   GODARK_PRIVATE_KEY / GDX_PRIVATE_KEY
- *   GODARK_PASSPHRASE / GDX_PASSPHRASE
+ *   GODARK_PRIVATE_KEY / GDX_PRIVATE_KEY (PKCS#8 PEM), or
+ *   GODARK_PRIVATE_KEY_PATH / GDX_PRIVATE_KEY_PATH (PEM file)
  *   GODARK_REST_URL / GDX_REST_URL (optional; else GODARK_EDGE_URL / GDX_EDGE_URL)
  *   GODARK_ACCOUNT / GDX_ACCOUNT (required; localnet 4uQeVj5tqViQh7yWWGStvkEG1Zmhx6uasJtWCJziofM)
  */
 import { GodarkRestClient } from '@godark/sdk';
 
-import { envFirst, loadDotenv, restBaseFromEnv } from './dotenv.js';
+import { envFirst, loadDotenv, privateKeyFromEnv, restBaseFromEnv } from './dotenv.js';
 
 async function main(): Promise<void> {
   loadDotenv();
 
   const apiKeyId = envFirst(['GODARK_API_KEY_ID', 'GDX_API_KEY_ID']);
-  const apiSecret = envFirst(['GODARK_PRIVATE_KEY', 'GDX_PRIVATE_KEY']);
-  if (!apiKeyId || !apiSecret) {
+  const privateKey = privateKeyFromEnv();
+  if (!apiKeyId || !privateKey) {
     console.error(
-      'Set GODARK_API_KEY_ID, GODARK_PRIVATE_KEY and GODARK_PASSPHRASE (GDX_* aliases accepted)',
+      'Set GODARK_API_KEY_ID and GODARK_PRIVATE_KEY or GODARK_PRIVATE_KEY_PATH (GDX_* aliases accepted)',
     );
     process.exit(1);
   }
@@ -38,8 +38,7 @@ async function main(): Promise<void> {
   }
   const client = new GodarkRestClient({
     apiKeyId,
-    apiSecret,
-    
+    privateKey,
     account,
     ...(restBaseUrl ? { restBaseUrl } : {}),
   });
@@ -54,7 +53,7 @@ async function main(): Promise<void> {
     const symCount = Array.isArray(syms) ? syms.length : 0;
     console.log(`volume: total_24h=${vol.total_volume_24h ?? '?'} symbols=${symCount}`);
 
-    console.log('connecting (HMAC-signed REST; account from GODARK_ACCOUNT)...');
+    console.log('connecting (Ed25519-signed REST; account from GODARK_ACCOUNT)...');
     await client.connect();
     console.log('identity', {
       account: client.authenticatedAccount,
@@ -65,7 +64,7 @@ async function main(): Promise<void> {
     const accountSnap = await client.getAccount();
     console.log(`positions: ${positions.rows.length} rows`);
     console.log(`open_orders: ${open.rows.length} rows`);
-    console.log(`account total_collateral=${accountSnap.summary?.totalCollateral ?? '?'}`);
+    console.log(`account equity=${accountSnap.summary?.equity ?? '?'}`);
 
     console.log('REST reads succeeded.');
     console.log('For REST trading (place/modify/cancel), see full-trader-rest.ts.');

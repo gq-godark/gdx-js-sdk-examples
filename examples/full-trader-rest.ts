@@ -16,7 +16,9 @@ import {
   loadDotenv,
   postOnlyBuyPrice,
   printOrderError,
+  privateKeyFromEnv,
   resolveLiveMark,
+  resolveTickSize,
   sleep,
 } from './dotenv.js';
 
@@ -33,18 +35,17 @@ async function main(): Promise<void> {
       ? edge.replace(/^wss:/, 'https:').replace(/^ws:/, 'http:').replace(/\/+$/, '')
       : 'https://api.godark-dex.com');
   const kid = envFirst(['GODARK_API_KEY_ID', 'GDX_API_KEY_ID']);
-  const secret = envFirst(['GODARK_PRIVATE_KEY', 'GDX_PRIVATE_KEY']);
+  const privateKey = privateKeyFromEnv();
   const account = envFirst(['GODARK_ACCOUNT', 'GDX_ACCOUNT']);
-  if (!kid || !secret || !account) {
+  if (!kid || !privateKey || !account) {
     console.error(
-      'Set GODARK_API_KEY_ID, GODARK_PRIVATE_KEY, GODARK_PASSPHRASE, and GODARK_ACCOUNT (localnet: 4uQeVj5tqViQh7yWWGStvkEG1Zmhx6uasJtWCJziofM)',
+      'Set GODARK_API_KEY_ID, GODARK_PRIVATE_KEY (or GODARK_PRIVATE_KEY_PATH), and GODARK_ACCOUNT (localnet: 4uQeVj5tqViQh7yWWGStvkEG1Zmhx6uasJtWCJziofM)',
     );
     process.exit(1);
   }
   const client = new GodarkRestClient({
     apiKeyId: kid,
-    apiSecret: secret,
-    
+    privateKey,
     account,
     restBaseUrl,
   });
@@ -53,6 +54,7 @@ async function main(): Promise<void> {
   let failed = false;
   try {
     const mark = await resolveLiveMark(SYMBOL);
+    const tick = await resolveTickSize(SYMBOL);
     await client.connect();
     console.log('identity', { account: client.authenticatedAccount });
 
@@ -61,9 +63,9 @@ async function main(): Promise<void> {
     const positions = await client.getPositions();
     console.log('positions', positions.rows.length);
     const account = await client.getAccount();
-    console.log('account', account.summary?.totalCollateral);
+    console.log('account', account.summary?.equity);
 
-    const price = postOnlyBuyPrice(mark);
+    const price = postOnlyBuyPrice(mark, 0, tick);
     const clientOrderId = `js-examples-rest-${Date.now()}`;
     const ack = await client.placeOrder(SYMBOL, 'BUY', {
       type: 'LIMIT',
@@ -84,7 +86,7 @@ async function main(): Promise<void> {
 
     await sleep(CANCEL_DELAY_MS);
 
-    const modifiedPx = postOnlyBuyPrice(mark, 100);
+    const modifiedPx = postOnlyBuyPrice(mark, 100, tick);
     const modifyAck = await client.modifyOrder(ack.orderId, SYMBOL, {
       newPrice: modifiedPx,
     });

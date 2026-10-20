@@ -13,7 +13,7 @@ import { GodarkClient } from '@godark/sdk';
 
 const client = new GodarkClient({
   apiKeyId:   process.env.GODARK_API_KEY_ID!,
-  apiSecret:  process.env.GODARK_PRIVATE_KEY!,
+  privateKey: process.env.GODARK_PRIVATE_KEY!, // PKCS#8 PEM text or a PEM file path
     // baseUrl defaults to wss://api.godark-dex.com when omitted
 });
 
@@ -37,8 +37,7 @@ await client.disconnect();
 The MM examples expect:
 
 - `GODARK_API_KEY_ID` (required)
-- `GODARK_PRIVATE_KEY` (required)
-- `GODARK_PRIVATE_KEY` (required for API key-pair auth)
+- `GODARK_PRIVATE_KEY` (PKCS#8 PEM Ed25519 private key) or `GODARK_PRIVATE_KEY_PATH` (PEM file) — required. Passed as the `privateKey` option. `apiSecret` is a deprecated alias. There is no passphrase.
 - `GDX_HPKE_STATIC_PUBLIC_KEY` (required for Localnet; Testnet and Devnet pins are baked in) — sequencer static X25519 public key (64 hex chars). Aliases: `GDX_HPKE_STATIC_PUBKEY`, `GODARK_HPKE_STATIC_PUBLIC_KEY`. Or set `hpkeStaticPublicKeyHex` on `GodarkClientOptions`.
 - `GODARK_EDGE_URL` (optional, defaults to `wss://api.godark-dex.com`)
 
@@ -125,15 +124,26 @@ The SDK exposes both **callback** and **async-iterator** forms for each private 
 | `onBalanceUpdate(...)`                           | `balanceUpdates()`                                             | Collateral balance                                 |
 | `onFundingRateUpdate(...)`                       | `fundingRateUpdates()`                                         | Funding rates                                      |
 | `onLeverageSettings(...)`                        | `leverageSettingsUpdates()`                                    | Per-market leverage settings                       |
+| `onAccountSummary((u: AccountSummaryUpdate) => void)` | (no iterator form) | Account totals: `summary` is an `AccountSummary` or absent (unknown, not zero); `asOfTx` |
 | `onReconnect(() => void)`                         | (no iterator form)                                              | Fired after auto-reconnect re-subscribes channels   |
 
 The iterator form uses an internal **bounded ring buffer** (size controlled by `streamBufferSize` on the constructor; default `1024`). When the buffer is full, the oldest item is dropped — see the queue semantics described in the source. The callback form has no buffer and runs synchronously on the transport task, so callbacks should never block.
+
+`AccountSummary` fields are decimal strings: `cashBalance`, `unrealizedPnl`, `equity`, `positionMargin`, `orderMargin`, `initialMargin`, `maintenanceMargin`, `available`, `withdrawable`, `pendingWithdrawals`, `realizedPnl`. `getAccount()` (REST) returns the same `AccountSummaryUpdate`.
+
+### Private orders and place recovery
+
+- `clientOrderId` is optional. When set, it is trimmed and must be 1-64 chars of `[A-Za-z0-9_-]`. A blank value throws `RangeError` before any send. Use a new id per order: a live, filled, or cancelled order locks its id for 24 h, and a second place with that id returns the original order.
+- `getOrder(orderId)` and `getOrderByClientOrderId(id)` return a `PrivateOrder`. An unknown id and another account's id give the same `OrderError` with `errorCode` `'ORDER_NOT_FOUND'` (2003). An admission reject is a `REJECTED` row with order id `'0'`. A fired stop is a `TRIGGERED` row with `triggeredOrderId` (the child).
+- `cancelOrderByClientId(id)` looks up the row, uses its symbol, and refuses a terminal row (`FILLED`, `CANCELLED`, `REJECTED`, `TRIGGERED`).
+- If a place times out, disconnects, or gets HTTP 408/500/502/503/504, the SDK does not place again. With a `clientOrderId` it runs Get Order by that id: a found row returns the order (`TRIGGERED` counts as placed); a `REJECTED` row throws `OrderError` with the catalog name; `ORDER_NOT_FOUND` throws `RetryablePlaceError` (safe to retry with the same id); anything else throws `UnknownOutcomeError`. Without a `clientOrderId` an unknown outcome throws `UnknownOutcomeError`.
+- Limit prices must be a multiple of `tick_size` and quantities a multiple of `lot_size` from `GET /api/v1/instruments` (localnet ticks: BTC 0.5, ETH 0.05, SOL 0.01).
 
 ### Error sink
 
 ```typescript
 const client = new GodarkClient({
-  apiKeyId, apiSecret,
+  apiKeyId, privateKey,
   onError: (err) => console.error('non-fatal SDK error:', err),
 });
 ```
@@ -214,7 +224,7 @@ String unions exposed by the public API:
 - `Side`: `'BUY'`, `'SELL'`
 - `OrderType`: `'MARKET'`, `'LIMIT'`, `'PEG'`, `'STOP_MARKET'`, `'STOP_LIMIT'`
 - `TimeInForce`: `'GTC'`, `'IOC'`, `'FOK'`, `'GTD'`
-- `OrderStatus`: `'NEW'`, `'PARTIALLY_FILLED'`, `'FILLED'`, `'CANCELLED'`, `'REJECTED'`
+- `OrderStatus`: `'NEW'`, `'PARTIALLY_FILLED'`, `'FILLED'`, `'CANCELLED'`, `'REJECTED'`, `'TRIGGERED'`
 - `OrderUpdateType`: `'OPEN'`, `'FILLED'`, `'PARTIALLY_FILLED'`, `'CANCELLED'`, `'REJECTED'`, `'MODIFIED'`, `'CANCEL_REJECTED'`, `'MODIFY_REJECTED'`
 - `PositionUpdateType`: `'SNAPSHOT'`, `'OPEN'`, `'INCREASE'`, `'DECREASE'`, `'CLOSE'`
 - `CancelReason`: `'USER_REQUESTED'`, `'IOC_REMAINDER'`, `'FOK_NOT_FILLED'`, `'EXPIRED'`, `'SYSTEM'`, `'ADL'`, `'LIQUIDATED_CANCELED'`, `'MARGIN_CANCELED'`, `'REDUCE_ONLY'`, `'STP_EXPIRE_TAKER'`, `'STP_CANCEL_RESTING'`
@@ -239,6 +249,9 @@ Note: the SDK additionally exposes parallel `*_FROM_PROTO` / `*_TO_PROTO` lookup
 | `ConnectionError`      | WebSocket transport failure                                                                |
 | `EncryptionError`      | AES-GCM encrypt / decrypt failure                                                          |
 | `TimeoutError`         | Per-command response timeout                                                               |
+| `HttpError`            | REST non-2xx reply; carries the numeric `status`                                           |
+| `UnknownOutcomeError`  | A place outcome could not be confirmed; the SDK did not place again                        |
+| `RetryablePlaceError`  | Get Order confirmed the `clientOrderId` is absent; retry with the same id                  |
 
 Idiomatic order-rejection handling:
 
