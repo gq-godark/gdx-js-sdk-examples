@@ -5,7 +5,7 @@
  *
  * Environment (optional overrides; GODARK_* first, then GDX_*):
  *   GODARK_EDGE_URL / GDX_EDGE_URL (default Environment.Testnet)
- *   GODARK_API_KEY_ID / GDX_API_KEY_ID, GODARK_API_SECRET / GDX_API_SECRET
+ *   GODARK_API_KEY_ID / GDX_API_KEY_ID, GODARK_PRIVATE_KEY / GDX_PRIVATE_KEY
  *   GODARK_PASSPHRASE / GDX_PASSPHRASE
  *   GODARK_HPKE_STATIC_PUBLIC_KEY / GDX_HPKE_STATIC_PUBLIC_KEY (optional
  *   GODARK_TLS_SKIP_VERIFY / GDX_TLS_SKIP_VERIFY
@@ -153,18 +153,17 @@ function makeClient(): GodarkClient {
     });
   }
   const kid = envFirst(['GODARK_API_KEY_ID', 'GDX_API_KEY_ID'], DEFAULT_API_KEY_ID);
-  const secret = envFirst(['GODARK_API_SECRET', 'GDX_API_SECRET'], DEFAULT_API_SECRET);
-  const passphrase = envFirst(['GODARK_PASSPHRASE', 'GDX_PASSPHRASE'], DEFAULT_API_PASSPHRASE);
-  if (kid === DEFAULT_API_KEY_ID || secret === DEFAULT_API_SECRET || passphrase === DEFAULT_API_PASSPHRASE) {
+  const secret = envFirst(['GODARK_PRIVATE_KEY', 'GDX_PRIVATE_KEY'], DEFAULT_API_SECRET);
+  if (kid === DEFAULT_API_KEY_ID || secret === DEFAULT_API_SECRET) {
     throw new GodarkError(
-      'Set GODARK_API_KEY_ID/GODARK_API_SECRET/GODARK_PASSPHRASE or legacy GODARK_API_KEY',
+      'Set GODARK_API_KEY_ID/GODARK_PRIVATE_KEY or legacy GODARK_API_KEY',
     );
   }
   return new GodarkClient({
     ...common,
     apiKeyId: kid,
     apiSecret: secret,
-    passphrase,
+    
   });
 }
 
@@ -198,8 +197,7 @@ async function withReconnect<T>(
 
 async function cancelViaRest(orderId: string): Promise<void> {
   const kid = envFirst(['GODARK_API_KEY_ID', 'GDX_API_KEY_ID']);
-  const secret = envFirst(['GODARK_API_SECRET', 'GDX_API_SECRET']);
-  const passphrase = envFirst(['GODARK_PASSPHRASE', 'GDX_PASSPHRASE']);
+  const secret = envFirst(['GODARK_PRIVATE_KEY', 'GDX_PRIVATE_KEY']);
   const legacy = envFirst(['GODARK_API_KEY', 'GDX_API_KEY']);
   const restBase = envFirst(['GODARK_REST_URL', 'GDX_REST_URL'], '') || undefined;
   const edge = envFirst(['GODARK_EDGE_URL', 'GDX_EDGE_URL'], '');
@@ -210,11 +208,11 @@ async function cancelViaRest(orderId: string): Promise<void> {
       : undefined);
   const account = envFirst(['GODARK_ACCOUNT', 'GDX_ACCOUNT'], '') || undefined;
   const rest =
-    kid && secret && passphrase
+    kid && secret
       ? new GodarkRestClient({
           apiKeyId: kid,
           apiSecret: secret,
-          passphrase,
+          
           ...(restBaseUrl ? { restBaseUrl } : {}),
           ...(account ? { account } : {}),
         })

@@ -9,7 +9,7 @@
  *   npm run quickstart
  *
  * Environment:
- *   GODARK_API_KEY_ID, GODARK_API_SECRET, GODARK_PASSPHRASE
+ *   GODARK_API_KEY_ID, GODARK_PRIVATE_KEY, GODARK_PASSPHRASE
  *   (legacy GDX_* aliases accepted when GODARK_* is unset)
  *   GODARK_EDGE_URL (optional; default Environment.Testnet)
  *   GODARK_ACCOUNT / GDX_ACCOUNT (optional account fallback for local auth)
@@ -83,15 +83,14 @@ async function main(): Promise<void> {
     });
   } else {
     const apiKeyId = envFirst(['GODARK_API_KEY_ID', 'GDX_API_KEY_ID']);
-    const apiSecret = envFirst(['GODARK_API_SECRET', 'GDX_API_SECRET']);
-    const passphrase = envFirst(['GODARK_PASSPHRASE', 'GDX_PASSPHRASE']);
-    if (!apiKeyId || !apiSecret || !passphrase) {
+    const apiSecret = envFirst(['GODARK_PRIVATE_KEY', 'GDX_PRIVATE_KEY']);
+    if (!apiKeyId || !apiSecret) {
       console.error(
-        'Set GODARK_API_KEY_ID/GODARK_API_SECRET/GODARK_PASSPHRASE or legacy GODARK_API_KEY',
+        'Set GODARK_API_KEY_ID/GODARK_PRIVATE_KEY or legacy GODARK_API_KEY',
       );
       process.exit(1);
     }
-    Object.assign(clientOpts, { apiKeyId, apiSecret, passphrase });
+    Object.assign(clientOpts, { apiKeyId, apiSecret });
   }
 
   let mark: number;

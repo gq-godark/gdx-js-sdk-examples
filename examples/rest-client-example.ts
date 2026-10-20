@@ -7,7 +7,7 @@
  *
  * Environment (GODARK_* wins, then GDX_*):
  *   GODARK_API_KEY_ID / GDX_API_KEY_ID
- *   GODARK_API_SECRET / GDX_API_SECRET
+ *   GODARK_PRIVATE_KEY / GDX_PRIVATE_KEY
  *   GODARK_PASSPHRASE / GDX_PASSPHRASE
  *   GODARK_REST_URL / GDX_REST_URL (optional; else GODARK_EDGE_URL / GDX_EDGE_URL)
  *   GODARK_ACCOUNT / GDX_ACCOUNT (required; localnet 4uQeVj5tqViQh7yWWGStvkEG1Zmhx6uasJtWCJziofM)
@@ -20,11 +20,10 @@ async function main(): Promise<void> {
   loadDotenv();
 
   const apiKeyId = envFirst(['GODARK_API_KEY_ID', 'GDX_API_KEY_ID']);
-  const apiSecret = envFirst(['GODARK_API_SECRET', 'GDX_API_SECRET']);
-  const passphrase = envFirst(['GODARK_PASSPHRASE', 'GDX_PASSPHRASE']);
-  if (!apiKeyId || !apiSecret || !passphrase) {
+  const apiSecret = envFirst(['GODARK_PRIVATE_KEY', 'GDX_PRIVATE_KEY']);
+  if (!apiKeyId || !apiSecret) {
     console.error(
-      'Set GODARK_API_KEY_ID, GODARK_API_SECRET and GODARK_PASSPHRASE (GDX_* aliases accepted)',
+      'Set GODARK_API_KEY_ID, GODARK_PRIVATE_KEY and GODARK_PASSPHRASE (GDX_* aliases accepted)',
     );
     process.exit(1);
   }
@@ -40,7 +39,7 @@ async function main(): Promise<void> {
   const client = new GodarkRestClient({
     apiKeyId,
     apiSecret,
-    passphrase,
+    
     account,
     ...(restBaseUrl ? { restBaseUrl } : {}),
   });

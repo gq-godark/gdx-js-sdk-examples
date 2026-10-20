@@ -33,19 +33,18 @@ async function main(): Promise<void> {
       ? edge.replace(/^wss:/, 'https:').replace(/^ws:/, 'http:').replace(/\/+$/, '')
       : 'https://api.godark-dex.com');
   const kid = envFirst(['GODARK_API_KEY_ID', 'GDX_API_KEY_ID']);
-  const secret = envFirst(['GODARK_API_SECRET', 'GDX_API_SECRET']);
-  const passphrase = envFirst(['GODARK_PASSPHRASE', 'GDX_PASSPHRASE']);
+  const secret = envFirst(['GODARK_PRIVATE_KEY', 'GDX_PRIVATE_KEY']);
   const account = envFirst(['GODARK_ACCOUNT', 'GDX_ACCOUNT']);
-  if (!kid || !secret || !passphrase || !account) {
+  if (!kid || !secret || !account) {
     console.error(
-      'Set GODARK_API_KEY_ID, GODARK_API_SECRET, GODARK_PASSPHRASE, and GODARK_ACCOUNT (localnet: 4uQeVj5tqViQh7yWWGStvkEG1Zmhx6uasJtWCJziofM)',
+      'Set GODARK_API_KEY_ID, GODARK_PRIVATE_KEY, GODARK_PASSPHRASE, and GODARK_ACCOUNT (localnet: 4uQeVj5tqViQh7yWWGStvkEG1Zmhx6uasJtWCJziofM)',
     );
     process.exit(1);
   }
   const client = new GodarkRestClient({
     apiKeyId: kid,
     apiSecret: secret,
-    passphrase,
+    
     account,
     restBaseUrl,
   });
