@@ -4,7 +4,7 @@ This is the comprehensive reference for maintainers and developers working *insi
 
 A trimmed, recipient-facing copy is maintained at [`bundle/SDK_REFERENCE.md`](bundle/SDK_REFERENCE.md) and is the one copied into the root of released ZIP bundles as `SDK_REFERENCE.md`. The bundle version intentionally omits sections that recipients don't need (refresh / parity / pin discipline, error-code internals, forward-compat strategy, SDK sourcing options).
 
-> Scope: the primary MM flow uses persistent HPKE WebSocket trading via `GodarkClient`. Public `/ws/v1` feeds are `volume`, `open_interest`, and `funding_rate` via `MarketDataClient`. The SDK also provides `GodarkRestClient` for HMAC-signed, one-shot HPKE REST snapshots and supported trading operations. These examples place post-only `LIMIT` orders priced off the live mark.
+> Scope: the primary MM flow uses persistent HPKE WebSocket trading via `GodarkClient`. Public `/ws/v1` feeds are `volume`, `open_interest`, and `funding_rate` via `MarketDataClient`. The SDK also provides `GodarkRestClient` for Ed25519-signed, one-shot HPKE REST snapshots and supported trading operations. These examples place post-only `LIMIT` orders priced off the live mark.
 
 ## Quick Start
 
@@ -13,9 +13,8 @@ import { GodarkClient } from '@godark/sdk';
 
 const client = new GodarkClient({
   apiKeyId:   process.env.GODARK_API_KEY_ID!,
-  apiSecret:  process.env.GODARK_API_SECRET!,
-  passphrase: process.env.GODARK_PASSPHRASE!,
-  // baseUrl defaults to wss://api.godark-dex.com when omitted
+  apiSecret:  process.env.GODARK_PRIVATE_KEY!,
+    // baseUrl defaults to wss://api.godark-dex.com when omitted
 });
 
 await client.connect();
@@ -38,8 +37,8 @@ await client.disconnect();
 The MM examples expect:
 
 - `GODARK_API_KEY_ID` (required)
-- `GODARK_API_SECRET` (required)
-- `GODARK_PASSPHRASE` (required for API key-pair auth)
+- `GODARK_PRIVATE_KEY` (required)
+- `GODARK_PRIVATE_KEY` (required for API key-pair auth)
 - `GDX_HPKE_STATIC_PUBLIC_KEY` (required for Localnet; Testnet and Devnet pins are baked in) — sequencer static X25519 public key (64 hex chars). Aliases: `GDX_HPKE_STATIC_PUBKEY`, `GODARK_HPKE_STATIC_PUBLIC_KEY`. Or set `hpkeStaticPublicKeyHex` on `GodarkClientOptions`.
 - `GODARK_EDGE_URL` (optional, defaults to `wss://api.godark-dex.com`)
 
@@ -166,7 +165,7 @@ The same `TransportOptions` shape used by `GodarkClient` is accepted by the `Mar
 
 `GodarkRestClient` is exported from the npm tarball and demonstrated by the bundled REST examples. After `connect()`, `authenticatedAccount` exposes the canonical Solana account identity (`authenticatedUserUuid` is a deprecated compatibility alias).
 
-`connect()` stores `account` (`GODARK_ACCOUNT` / `GDX_ACCOUNT` when omitted). It does not call `POST /api/v1/auth/token`. Each protected REST request is HMAC-signed (`API-Key`, `API-Passphrase`, `API-Timestamp`, `API-Signature`) over the timestamp, method, full path, and raw body. Public `GET /api/v1/time`, `/instruments`, and `/rate-limits` stay unsigned. Supported authenticated snapshots and reads are `getOpenOrders`, `getPositions`, `getAccount`, `getOrder`, and `getOrderByClientOrderId`. The current edge does not expose leverage reads (`GET /api/v1/leverage` returns 405); use encrypted `updateLeverage` and the WebSocket `leverage_settings` stream. Supported encrypted trading methods are `placeOrder`, `cancelOrder`, `cancelOrderByClientId`, `modifyOrder`, `updateLeverage`, `massQuote`, `batchCancel`, and `batchModify`; `awaitTerminalStatus` polls order state. Public reads `getFundingRates`, `getOpenInterest`, and `getVolume` do not require `connect()`. A bot-generated client-order id is sealed inside the encrypted place. The sequencer owns the live mapping. There is no `POST /orders/_register_coid`. Query by that id before retrying an unknown place, then cancel the venue order id. Disconnect does not cancel resting orders. The primary market-maker flow still uses `GodarkClient` because its persistent WebSocket session also carries private push streams.
+`connect()` stores `account` (`GODARK_ACCOUNT` / `GDX_ACCOUNT` when omitted). It does not call `POST /api/v1/auth/token`. Each protected REST request is Ed25519-signed (`API-Key`, `API-Signature`, `API-Timestamp`, `API-Signature`) over the timestamp, method, full path, and raw body. Public `GET /api/v1/time`, `/instruments`, and `/rate-limits` stay unsigned. Supported authenticated snapshots and reads are `getOpenOrders`, `getPositions`, `getAccount`, `getOrder`, and `getOrderByClientOrderId`. The current edge does not expose leverage reads (`GET /api/v1/leverage` returns 405); use encrypted `updateLeverage` and the WebSocket `leverage_settings` stream. Supported encrypted trading methods are `placeOrder`, `cancelOrder`, `cancelOrderByClientId`, `modifyOrder`, `updateLeverage`, `massQuote`, `batchCancel`, and `batchModify`; `awaitTerminalStatus` polls order state. Public reads `getFundingRates`, `getOpenInterest`, and `getVolume` do not require `connect()`. A bot-generated client-order id is sealed inside the encrypted place. The sequencer owns the live mapping. There is no `POST /orders/_register_coid`. Query by that id before retrying an unknown place, then cancel the venue order id. Disconnect does not cancel resting orders. The primary market-maker flow still uses `GodarkClient` because its persistent WebSocket session also carries private push streams.
 
 ## Core Types
 

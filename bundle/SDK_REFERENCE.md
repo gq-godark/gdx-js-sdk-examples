@@ -1,6 +1,6 @@
 # GoDark JavaScript SDK Reference (MM Distribution)
 
-This reference describes the API surface used by the examples shipped in this distribution. The primary market-maker flow uses the persistent HPKE WebSocket client, `GodarkClient`. Public `/ws/v1` feeds are `volume`, `open_interest`, and `funding_rate`. The SDK also provides `GodarkRestClient` for HMAC-signed, one-shot HPKE REST snapshots and supported trading operations.
+This reference describes the API surface used by the examples shipped in this distribution. The primary market-maker flow uses the persistent HPKE WebSocket client, `GodarkClient`. Public `/ws/v1` feeds are `volume`, `open_interest`, and `funding_rate`. The SDK also provides `GodarkRestClient` for Ed25519-signed, one-shot HPKE REST snapshots and supported trading operations.
 
 These examples place post-only `LIMIT` orders priced off the live mark.
 
@@ -11,9 +11,8 @@ import { GodarkClient } from '@godark/sdk';
 
 const client = new GodarkClient({
   apiKeyId:  process.env.GODARK_API_KEY_ID!,
-  apiSecret: process.env.GODARK_API_SECRET!,
-  passphrase: process.env.GODARK_PASSPHRASE!,
-  // baseUrl defaults to wss://api.godark-dex.com when omitted
+  apiSecret: process.env.GODARK_PRIVATE_KEY!,
+    // baseUrl defaults to wss://api.godark-dex.com when omitted
 });
 
 await client.connect();
@@ -36,8 +35,8 @@ await client.disconnect();
 The MM examples expect:
 
 - `GODARK_API_KEY_ID` (required)
-- `GODARK_API_SECRET` (required)
-- `GODARK_PASSPHRASE` (required for API key-pair auth)
+- `GODARK_PRIVATE_KEY` (required)
+- `GODARK_PRIVATE_KEY` (required for API key-pair auth)
 - `GDX_HPKE_STATIC_PUBLIC_KEY` (required for encrypted WebSocket trading) — 64 hex chars; aliases `GDX_HPKE_STATIC_PUBKEY`, `GODARK_HPKE_STATIC_PUBLIC_KEY`
 - `GODARK_EDGE_URL` (optional, defaults to `wss://api.godark-dex.com`)
 
@@ -116,7 +115,7 @@ await md.disconnect();
 
 After `connect()`, `authenticatedAccount` exposes the canonical Solana account identity (`authenticatedUserUuid` is a deprecated compatibility alias).
 
-`connect()` stores `account` (`GODARK_ACCOUNT` / `GDX_ACCOUNT`). It does not mint an access token. Each protected request is HMAC-signed. Authenticated snapshots and reads: `getOpenOrders`, `getPositions`, `getAccount`, `getOrder`, and `getOrderByClientOrderId`. The current edge does not expose leverage reads (`GET /api/v1/leverage` returns 405); use encrypted `updateLeverage` and the WebSocket `leverage_settings` stream. Encrypted trading: `placeOrder`, `cancelOrder`, `cancelOrderByClientId`, `modifyOrder`, `updateLeverage`, `massQuote`, `batchCancel`, and `batchModify`. `awaitTerminalStatus` polls order state. Public `getFundingRates`, `getOpenInterest`, and `getVolume` reads require no connection. A bot-generated client-order id is sealed inside the encrypted place. The sequencer owns the live mapping. There is no `POST /orders/_register_coid`. Query by that id before retrying an unknown place, then cancel the venue order id. Disconnect does not cancel resting orders. Use `GodarkClient` when persistent private push streams are required.
+`connect()` stores `account` (`GODARK_ACCOUNT` / `GDX_ACCOUNT`). It does not mint an access token. Each protected request is Ed25519-signed. Authenticated snapshots and reads: `getOpenOrders`, `getPositions`, `getAccount`, `getOrder`, and `getOrderByClientOrderId`. The current edge does not expose leverage reads (`GET /api/v1/leverage` returns 405); use encrypted `updateLeverage` and the WebSocket `leverage_settings` stream. Encrypted trading: `placeOrder`, `cancelOrder`, `cancelOrderByClientId`, `modifyOrder`, `updateLeverage`, `massQuote`, `batchCancel`, and `batchModify`. `awaitTerminalStatus` polls order state. Public `getFundingRates`, `getOpenInterest`, and `getVolume` reads require no connection. A bot-generated client-order id is sealed inside the encrypted place. The sequencer owns the live mapping. There is no `POST /orders/_register_coid`. Query by that id before retrying an unknown place, then cancel the venue order id. Disconnect does not cancel resting orders. Use `GodarkClient` when persistent private push streams are required.
 
 ## Core Types
 

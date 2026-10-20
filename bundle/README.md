@@ -33,8 +33,8 @@ These examples place post-only `LIMIT` orders priced off the live mark.
 Copy `.env.example` to `.env` and set:
 
 - `GODARK_API_KEY_ID`
-- `GODARK_API_SECRET`
-- `GODARK_PASSPHRASE`
+- `GODARK_PRIVATE_KEY`
+- `GODARK_PRIVATE_KEY`
 
 ```bash
 cp .env.example .env
@@ -51,7 +51,7 @@ The OS environment always wins over `.env`.
 ## 4) Run in this order
 
 1. **Install** — `npm install`.
-2. **Environment names** — `GODARK_API_KEY_ID`, `GODARK_API_SECRET`, `GODARK_PASSPHRASE` (optional `GODARK_EDGE_URL`, `GODARK_REST_URL`).
+2. **Environment names** — `GODARK_API_KEY_ID`, `GODARK_PRIVATE_KEY`, `GODARK_PRIVATE_KEY` (optional `GODARK_EDGE_URL`, `GODARK_REST_URL`).
 3. **REST** — `npm run rest-client` signs protected calls with the API key. Set `GODARK_ACCOUNT`. There is no access-token endpoint.
 4. **WebSocket login** — `npm run quickstart` signs `GET /ws/v1` and opens the HPKE session.
 5. **Subscribe** — `orders`, `positions`, `volume`, `open_interest`, `funding_rate`. Trades and L2 order book are not on `/ws/v1`.
@@ -99,9 +99,8 @@ import { GodarkClient } from '@godark/sdk';
 
 const client = new GodarkClient({
   apiKeyId: process.env.GODARK_API_KEY_ID!,
-  apiSecret: process.env.GODARK_API_SECRET!,
-  passphrase: process.env.GODARK_PASSPHRASE!,
-});
+  apiSecret: process.env.GODARK_PRIVATE_KEY!,
+  });
 
 await client.connect();
 const ack = await client.placeOrder({
