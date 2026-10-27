@@ -33,8 +33,7 @@ These examples place post-only `LIMIT` orders priced off the live mark.
 Copy `.env.example` to `.env` and set:
 
 - `GODARK_API_KEY_ID`
-- `GODARK_API_SECRET`
-- `GODARK_PASSPHRASE`
+- `GODARK_PRIVATE_KEY` (PKCS#8 PEM) or `GODARK_PRIVATE_KEY_PATH` (PEM file)
 
 ```bash
 cp .env.example .env
@@ -51,15 +50,15 @@ The OS environment always wins over `.env`.
 ## 4) Run in this order
 
 1. **Install** — `npm install`.
-2. **Environment names** — `GODARK_API_KEY_ID`, `GODARK_API_SECRET`, `GODARK_PASSPHRASE` (optional `GODARK_EDGE_URL`, `GODARK_REST_URL`).
-3. **REST auth** — `npm run rest-client` (`client_credentials` token).
-4. **WebSocket login** — `npm run quickstart` logs in with that access token, not `key:secret:passphrase`.
+2. **Environment names** — `GODARK_API_KEY_ID`, `GODARK_PRIVATE_KEY` or `GODARK_PRIVATE_KEY_PATH` (optional `GODARK_EDGE_URL`, `GODARK_REST_URL`).
+3. **REST** — `npm run rest-client` signs protected calls with the API key. Set `GODARK_ACCOUNT`. There is no access-token endpoint.
+4. **WebSocket login** — `npm run quickstart` signs `GET /ws/v1` and opens the HPKE session.
 5. **Subscribe** — `orders`, `positions`, `volume`, `open_interest`, `funding_rate`. Trades and L2 order book are not on `/ws/v1`.
 6. **Place** — decimal strings only (`"0.001"`, `"67500.5"`). Samples use post-only `LIMIT` orders at least 500 away from the live mark, then cancel. `slippageBps` only on `MARKET` and `STOP_MARKET`. Peg is incompatible with post-only.
 7. **Read a position** — `npm run full-trader-rest` (`getPositions`) or the `positions` channel in `npm run full-trader`.
 8. **Cancel** — by the returned order id.
 
-Client-order ids register only after a successful WebSocket place. REST place does not register them. A 400 from `POST /orders/_register_coid` is a failure.
+A bot-generated client-order id is sealed inside the encrypted place. The sequencer owns the live mapping. There is no `POST /orders/_register_coid`. If the place outcome is unknown, query Get Order by that client id before retrying, then cancel the returned venue order id. Disconnect does not cancel resting orders.
 
 ## 5) Scripts
 
@@ -72,7 +71,7 @@ Available scripts (see `package.json`):
 
 | Script                    | Source                              | What it does                                                                    |
 |---------------------------|-------------------------------------|---------------------------------------------------------------------------------|
-| `npm run quickstart`      | `examples/quickstart.ts`            | Token login → subscribe orders → decimal-string limit sell → cancel             |
+| `npm run quickstart`      | `examples/quickstart.ts`            | Signed login → subscribe orders → LIMIT sell → get order → cancel |
 | `npm run full-trader`     | `examples/full-trader-example.ts`   | `orders` / `positions` / `funding_rate`, place/modify/cancel, mass-quote / batch-cancel |
 | `npm run rest-client`     | `examples/rest-client-example.ts`   | Public REST reads, auth, and encrypted snapshots                                |
 | `npm run full-trader-rest` | `examples/full-trader-rest.ts`     | One-shot HPKE REST snapshots plus place/modify/cancel                           |
@@ -99,8 +98,7 @@ import { GodarkClient } from '@godark/sdk';
 
 const client = new GodarkClient({
   apiKeyId: process.env.GODARK_API_KEY_ID!,
-  apiSecret: process.env.GODARK_API_SECRET!,
-  passphrase: process.env.GODARK_PASSPHRASE!,
+  privateKey: process.env.GODARK_PRIVATE_KEY!, // PKCS#8 PEM text or a PEM file path
 });
 
 await client.connect();

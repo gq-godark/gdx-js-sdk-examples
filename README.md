@@ -25,7 +25,7 @@ Before running the examples, complete this setup flow:
 2. Create an account using email sign-up.
 3. Fund your testnet account using the faucet: `https://faucet.godark-dex.com`
 4. In the frontend, go to **Settings → API Key Management** and click **Create API Key**.
-5. Use the generated key ID and secret for your local `.env`.
+5. Use the generated key ID and the PKCS#8 PEM private key for your local `.env`.
 
 ## Configure credentials
 
@@ -38,8 +38,10 @@ cp .env.example .env
 Required keys:
 
 - `GODARK_API_KEY_ID`
-- `GODARK_API_SECRET`
-- `GODARK_PASSPHRASE` — required for API key-pair auth.
+- `GODARK_PRIVATE_KEY` — PKCS#8 PEM Ed25519 private key, or
+- `GODARK_PRIVATE_KEY_PATH` — path to that PEM file.
+
+The examples pass the value as the SDK `privateKey` option (PEM text or a file path). There is no passphrase.
 
 Optional:
 
@@ -52,11 +54,14 @@ Against a local stack, set in `.env`:
 
 ```bash
 GODARK_EDGE_URL=ws://127.0.0.1:13300
-GODARK_API_KEY=test-key-1
+GODARK_REST_URL=http://127.0.0.1:13300
+GODARK_API_KEY_ID=gdk_...
+GODARK_PRIVATE_KEY_PATH=./api-key.pem   # or GODARK_PRIVATE_KEY with the PEM text
+GODARK_ACCOUNT=4uQeVj5tqViQh7yWWGStvkEG1Zmhx6uasJtWCJziofM
 GDX_HPKE_STATIC_PUBLIC_KEY=1d61f116451fdfda1aa4aaf50b7200c3b362d0445bfa2d7ef1f80b3b8881a533
 ```
 
-Fund the default user: `gdx fund 00000000-0000-4000-8000-000000000001`. Copy `VITE_GDX_HPKE_STATIC_PUBKEY` from `gdx-web/.env.localnet` if your pin differs.
+On localnet, `POST /internal/dev/api-keys` returns `key_id` and `private_key`; save `private_key` to the PEM file. REST signs each protected request. WebSocket login signs `GET /ws/v1`. Limit prices are rounded to `tick_size` from `GET /api/v1/instruments` (localnet BTC 0.5). Copy `VITE_GDX_HPKE_STATIC_PUBKEY` from `gdx-web/.env.localnet` if your pin differs.
 
 The OS environment always wins over `.env`.
 
@@ -65,15 +70,15 @@ The OS environment always wins over `.env`.
 Follow the examples in this order against the hosted edge (`wss://api.godark-dex.com` / `https://api.godark-dex.com`):
 
 1. **Install** — `npm install` (vendored `@godark/sdk` plus public devDependencies).
-2. **Environment names** — copy `.env.example` to `.env` and set `GODARK_API_KEY_ID`, `GODARK_API_SECRET`, and `GODARK_PASSPHRASE`. Optional: `GODARK_EDGE_URL`, `GODARK_REST_URL`, `GDX_HPKE_STATIC_PUBLIC_KEY`.
-3. **REST auth** — `npm run rest-client` mints a `client_credentials` access token and reads public funding, open interest, and volume, then account snapshots.
-4. **WebSocket login** — `npm run quickstart` uses that same REST access token on the socket. The login frame is the token, not `key:secret:passphrase`.
+2. **Environment names** — copy `.env.example` to `.env` and set `GODARK_API_KEY_ID` and `GODARK_PRIVATE_KEY` (or `GODARK_PRIVATE_KEY_PATH`). Optional: `GODARK_EDGE_URL`, `GODARK_REST_URL`, `GDX_HPKE_STATIC_PUBLIC_KEY`.
+3. **REST** — `npm run rest-client` reads public funding, open interest, and volume, then signs protected snapshots. Set `GODARK_ACCOUNT` (localnet dev account `4uQeVj5tqViQh7yWWGStvkEG1Zmhx6uasJtWCJziofM`). There is no `POST /api/v1/auth/token`.
+4. **WebSocket login** — key-pair login signs `{timestamp}GET/ws/v1` with the Ed25519 private key (empty body) and sends `api_key`, timestamp, and signature.
 5. **Subscribe** — channels on this edge are `orders`, `positions`, `volume`, `open_interest`, and `funding_rate`. Trades and the L2 order book are not on `/ws/v1`.
 6. **Place** — prices, sizes, quote notional, min fill, trigger, take-profit, and stop-loss are decimal strings (`"0.001"`, `"67500.5"`). Numbers are rejected. These samples place post-only `LIMIT` orders priced off the live mark (at least 500 away) and cancel them. `slippageBps` is only for `MARKET` and `STOP_MARKET`. `PEG` cannot be combined with post-only.
 7. **Read a position** — `npm run full-trader-rest` calls `getPositions`, or subscribe to `positions` in `npm run full-trader`.
 8. **Cancel** — quickstart calls `cancelOrder` on the order id just placed; the REST trader does the same.
 
-A client-order id is registered only after a successful WebSocket place (`POST /orders/_register_coid`). REST place does not register one. A 400 from that endpoint is a failure.
+A bot-generated client-order id is sealed inside the encrypted place. The sequencer owns the live mapping. There is no `POST /orders/_register_coid`. If the place outcome is unknown, query Get Order by that client id before retrying, then cancel the returned venue order id. Disconnect does not cancel resting orders.
 
 ## Install
 
@@ -85,7 +90,7 @@ Download the latest `gdx-js-sdk-examples-*-node.zip` from [GitHub Releases](http
 unzip gdx-js-sdk-examples-*-node.zip
 cd gdx-js-sdk-examples-node/
 cp .env.example .env
-# fill in GODARK_API_KEY_ID, GODARK_API_SECRET, GODARK_PASSPHRASE
+# fill in GODARK_API_KEY_ID and GODARK_PRIVATE_KEY (or GODARK_PRIVATE_KEY_PATH)
 
 npm install              # hydrates devDeps + the vendored @godark/sdk
 npm run quickstart       # examples/quickstart.ts
@@ -114,7 +119,7 @@ npm run full-trader-rest
 
 | Sample                | Source                              | Purpose                                                                                                                              |
 |-----------------------|-------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------|
-| `quickstart`          | `examples/quickstart.ts`            | REST-token WebSocket login → `subscribe(['orders'])` → LIMIT sell with decimal-string price → cancel |
+| `quickstart`          | `examples/quickstart.ts`            | Signed key-pair WebSocket login → `subscribe(['orders'])` → LIMIT sell with decimal-string price → cancel |
 | `full-trader-example` | `examples/full-trader-example.ts`   | Private streams (`orders`, `positions`, `funding_rate`), post-only place / modify / cancel, mass-quote / batch-cancel |
 | `rest-client-example` | `examples/rest-client-example.ts`   | Public REST reads, auth, encrypted account/open-orders snapshots |
 | `full-trader-rest`    | `examples/full-trader-rest.ts`      | One-shot HPKE REST snapshots plus place / modify / cancel round trip |

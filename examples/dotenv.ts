@@ -162,16 +162,53 @@ export async function resolveLiveMark(symbol: string): Promise<number> {
   );
 }
 
-/** Post-only sell at least 500 above the mark, 1 decimal place (BTC perp). */
-export function postOnlySellPrice(mark: number): string {
-  const ticks = Math.ceil((mark + 500) * 10 - 1e-6);
-  return (ticks / 10).toFixed(1);
+/**
+ * PKCS#8 PEM text (GODARK_PRIVATE_KEY / GDX_PRIVATE_KEY) or a PEM file path
+ * (GODARK_PRIVATE_KEY_PATH / GDX_PRIVATE_KEY_PATH) for the `privateKey` option.
+ */
+export function privateKeyFromEnv(): string {
+  return envFirst([
+    'GODARK_PRIVATE_KEY',
+    'GDX_PRIVATE_KEY',
+    'GODARK_PRIVATE_KEY_PATH',
+    'GDX_PRIVATE_KEY_PATH',
+  ]);
+}
+
+/** Localnet BTC-USDC-PERP tick when the instruments API has no row. */
+const FALLBACK_TICK = 0.5;
+
+/** `tick_size` for `symbol` from `GET /api/v1/instruments`, else 0.5. */
+export async function resolveTickSize(symbol: string): Promise<number> {
+  const base = restBaseFromEnv();
+  const rest = new GodarkRestClient(base ? { restBaseUrl: base } : {});
+  try {
+    const data = await rest.getInstruments();
+    const rows = Array.isArray(data.instruments) ? data.instruments : [];
+    for (const row of rows) {
+      const rec = row as Record<string, unknown>;
+      const tick = asNumber(rec.tick_size);
+      if (rec.symbol === symbol && tick !== undefined && tick > 0) return tick;
+    }
+  } catch {
+    // Use the fallback tick.
+  }
+  return FALLBACK_TICK;
+}
+
+function formatTicks(ticks: number, tick: number): string {
+  const decimals = (String(tick).split('.')[1] ?? '').length;
+  return (ticks * tick).toFixed(decimals);
+}
+
+/** Post-only sell at least 500 above the mark, on a `tick` multiple. */
+export function postOnlySellPrice(mark: number, tick = FALLBACK_TICK): string {
+  return formatTicks(Math.ceil((mark + 500) / tick - 1e-6), tick);
 }
 
 /** Post-only buy at least 500 below the mark. `extraBelow` widens the gap. */
-export function postOnlyBuyPrice(mark: number, extraBelow = 0): string {
-  const ticks = Math.floor((mark - 500 - extraBelow) * 10 + 1e-6);
-  return (ticks / 10).toFixed(1);
+export function postOnlyBuyPrice(mark: number, extraBelow = 0, tick = FALLBACK_TICK): string {
+  return formatTicks(Math.floor((mark - 500 - extraBelow) / tick + 1e-6), tick);
 }
 
 export function printOrderError(operation: string, err: unknown): void {
