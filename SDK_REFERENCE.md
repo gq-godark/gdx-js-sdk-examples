@@ -117,8 +117,8 @@ The SDK exposes both **callback** and **async-iterator** forms for each private 
 | Callback                                          | Iterator                                                        | Stream                                              |
 |---------------------------------------------------|-----------------------------------------------------------------|-----------------------------------------------------|
 | `onOrderUpdate((u: OrderUpdate) => void)`         | `orderUpdates(): AsyncIterableIterator<OrderUpdate>`            | Order lifecycle (`OPEN` / `FILLED` / ...)           |
-| `onPositionUpdate((u: PositionUpdate) => void)`   | `positionUpdates(): AsyncIterableIterator<PositionUpdate>`      | Per-fill position deltas                            |
-| `onPositionsSnapshot(...)`                       | `positionsSnapshots()`                                         | Full positions snapshots                           |
+| `onPositionsSnapshot(...)`                       | `positionsSnapshots()`                                         | Full positions snapshots (authoritative; no per-fill position stream) |
+| `onTpslUpdate(...)`                              | `tpslUpdates()`                                                  | TP/SL lifecycle (armed, triggered, cancelled)       |
 | `onOpenOrdersSnapshot(...)`                      | `openOrdersSnapshots()`                                        | Full open-orders snapshots                         |
 | `onSystemHealth(...)`                            | `systemHealthUpdates()`                                        | Sequencer health                                   |
 | `onBalanceUpdate(...)`                           | `balanceUpdates()`                                             | Collateral balance                                 |
@@ -206,17 +206,6 @@ The same `TransportOptions` shape used by `GodarkClient` is accepted by the `Mar
 | `correlationId`                                         | `number`                      | Echoes the client-side request id                    |
 | `timestamp`                                             | `number`                      | Server-side event time (epoch nanos)                 |
 
-### PositionUpdate
-
-Per-fill delta. Use this stream to drive incremental P&L / position accounting between snapshot refreshes.
-
-| Field                                                          | Type                  |
-|----------------------------------------------------------------|-----------------------|
-| `account`, `symbolId`, `side`                                  | identifiers           |
-| `updateType`                                                   | `PositionUpdateType`  |
-| `size`, `entryPrice`, `previousSize`, `fillPrice`, `fillQty`   | `string` (decimal)    |
-| `correlationId`, `timestamp`                                   | `number`              |
-
 ## Enums
 
 String unions exposed by the public API:
@@ -226,7 +215,6 @@ String unions exposed by the public API:
 - `TimeInForce`: `'GTC'`, `'IOC'`, `'FOK'`, `'GTD'`
 - `OrderStatus`: `'NEW'`, `'PARTIALLY_FILLED'`, `'FILLED'`, `'CANCELLED'`, `'REJECTED'`, `'TRIGGERED'`
 - `OrderUpdateType`: `'OPEN'`, `'FILLED'`, `'PARTIALLY_FILLED'`, `'CANCELLED'`, `'REJECTED'`, `'MODIFIED'`, `'CANCEL_REJECTED'`, `'MODIFY_REJECTED'`
-- `PositionUpdateType`: `'SNAPSHOT'`, `'OPEN'`, `'INCREASE'`, `'DECREASE'`, `'CLOSE'`
 - `CancelReason`: `'USER_REQUESTED'`, `'IOC_REMAINDER'`, `'FOK_NOT_FILLED'`, `'EXPIRED'`, `'SYSTEM'`, `'ADL'`, `'LIQUIDATED_CANCELED'`, `'MARGIN_CANCELED'`, `'REDUCE_ONLY'`, `'STP_EXPIRE_TAKER'`, `'STP_CANCEL_RESTING'`
 
 Prices, sizes, quote notional, min fill, trigger, take-profit, and stop-loss on `placeOrder` / `modifyOrder` / `massQuote` / `batchModify` / TP-SL are **decimal strings only** (e.g. `price: '67500.5'`, `quantity: '0.01'`). Numbers and floats are rejected; pass the user-typed decimal string.
