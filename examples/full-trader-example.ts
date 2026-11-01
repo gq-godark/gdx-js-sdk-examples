@@ -132,7 +132,6 @@ function makeClient(): GodarkClient {
     [
       'GODARK_HPKE_STATIC_PUBLIC_KEY',
       'GDX_HPKE_STATIC_PUBLIC_KEY',
-      'GDX_HPKE_STATIC_PUBKEY',
     ],
     '',
   );

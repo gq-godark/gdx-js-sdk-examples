@@ -46,7 +46,7 @@ The examples pass the value as the SDK `privateKey` option (PEM text or a file p
 Optional:
 
 - `GODARK_EDGE_URL` — override the edge URL (default: public testnet `wss://api.godark-dex.com` via the SDK Testnet environment preset).
-- `GDX_HPKE_STATIC_PUBLIC_KEY` — sequencer HPKE static public key (64 hex). Required for **Localnet**; Testnet and Devnet pins are baked into the SDK. Aliases: `GDX_HPKE_STATIC_PUBKEY`, `GODARK_HPKE_STATIC_PUBLIC_KEY`, `VITE_GDX_HPKE_STATIC_PUBKEY`.
+- `GDX_HPKE_STATIC_PUBLIC_KEY` — sequencer HPKE static public key (64 hex). Required for **Localnet**; Testnet and Devnet pins are baked into the SDK. Also read: `GODARK_HPKE_STATIC_PUBLIC_KEY`.
 
 ## Localnet (`gdx up`)
 
@@ -61,7 +61,7 @@ GODARK_ACCOUNT=4uQeVj5tqViQh7yWWGStvkEG1Zmhx6uasJtWCJziofM
 GDX_HPKE_STATIC_PUBLIC_KEY=1d61f116451fdfda1aa4aaf50b7200c3b362d0445bfa2d7ef1f80b3b8881a533
 ```
 
-On localnet, `POST /internal/dev/api-keys` returns `key_id` and `private_key`; save `private_key` to the PEM file. REST signs each protected request. WebSocket login signs `GET /ws/v1`. Limit prices are rounded to `tick_size` from `GET /api/v1/instruments` (localnet BTC 0.5). Copy `VITE_GDX_HPKE_STATIC_PUBKEY` from `gdx-web/.env.localnet` if your pin differs.
+On localnet, `POST /internal/dev/api-keys` returns `key_id` and `private_key`; save `private_key` to the PEM file. REST signs each protected request. WebSocket login signs `GET /ws/v1`. Limit prices are rounded to `tick_size` from `GET /api/v1/instruments` (localnet BTC 0.5). Set `GDX_HPKE_STATIC_PUBLIC_KEY` to the localnet sequencer key if your pin differs.
 
 The OS environment always wins over `.env`.
 
