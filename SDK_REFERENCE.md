@@ -50,7 +50,7 @@ In this repository, the example scripts depend on the vendored tarball via the `
 ```json
 {
   "dependencies": {
-    "@godark/sdk": "file:./sdk/godark-sdk-0.2.0.tgz"
+    "@godark/sdk": "file:./sdk/gq-godark-sdk-0.2.0.tgz"
   }
 }
 ```
@@ -148,7 +148,7 @@ const client = new GodarkClient({
 });
 ```
 
-`onError` surfaces non-fatal SDK errors (rekey failures, decrypt failures on stray frames, queue overruns). Fatal errors are **thrown** from the awaited methods (`connect`, `placeOrder`, `cancelOrder`, `modifyOrder`, `subscribe`, `disconnect`); they are not delivered via `onError`.
+`onError` surfaces non-fatal SDK errors (HPKE setup failures after `session_invalidated`, decrypt failures on stray frames, queue overruns, throwing listeners). Fatal errors are **thrown** from the awaited methods (`connect`, `placeOrder`, `cancelOrder`, `modifyOrder`, `subscribe`, `disconnect`); they are not delivered via `onError`.
 
 ### Concurrency rule
 
@@ -156,7 +156,7 @@ Trading commands may be in flight concurrently. The SDK serializes HPKE nonce as
 
 ## MarketDataClient
 
-Public feeds on this edge's `/ws/v1` are `volume`, `open_interest`, and `funding_rate` (`subscribePublicChannel`). No authentication. Trades and the L2 order book are not served on `/ws/v1`; `subscribeOrderbook` throws on that path.
+Public feeds on this edge's `/ws/v1` are `volume`, `open_interest`, and `funding_rate` (`subscribePublicChannel`). No authentication. GoDark is a darkpool: there is no public order book or trade tape.
 
 ```typescript
 import { MarketDataClient } from '@godark/sdk';
@@ -173,7 +173,7 @@ The same `TransportOptions` shape used by `GodarkClient` is accepted by the `Mar
 
 ## GodarkRestClient (one-shot HPKE REST)
 
-`GodarkRestClient` is exported from the npm tarball and demonstrated by the bundled REST examples. After `connect()`, `authenticatedAccount` exposes the canonical Solana account identity (`authenticatedUserUuid` is a deprecated compatibility alias).
+`GodarkRestClient` is exported from the npm tarball and demonstrated by the bundled REST examples. After `connect()`, `authenticatedAccount` exposes the canonical Solana account identity.
 
 `connect()` stores `account` (`GODARK_ACCOUNT` / `GDX_ACCOUNT` when omitted). It does not call `POST /api/v1/auth/token`. Each protected REST request is Ed25519-signed (`API-Key`, `API-Timestamp`, and `API-Signature`) over the timestamp, method, full path, and raw body. Public `GET /api/v1/time`, `/instruments`, and `/rate-limits` stay unsigned. Supported authenticated snapshots and reads are `getOpenOrders`, `getPositions`, `getAccount`, `getOrder`, and `getOrderByClientOrderId`. The current edge does not expose leverage reads (`GET /api/v1/leverage` returns 405); use encrypted `updateLeverage` and the WebSocket `leverage_settings` stream. Supported encrypted trading methods are `placeOrder`, `cancelOrder`, `cancelOrderByClientId`, `modifyOrder`, `updateLeverage`, `massQuote`, `batchCancel`, and `batchModify`; `awaitTerminalStatus` polls order state. Public reads `getFundingRates`, `getOpenInterest`, and `getVolume` do not require `connect()`. A bot-generated client-order id is sealed inside the encrypted place. The sequencer owns the live mapping. There is no `POST /orders/_register_coid`. Query by that id before retrying an unknown place, then cancel the venue order id. Disconnect does not cancel resting orders. The primary market-maker flow still uses `GodarkClient` because its persistent WebSocket session also carries private push streams.
 
@@ -244,7 +244,7 @@ Note: the SDK additionally exposes parallel `*_FROM_PROTO` / `*_TO_PROTO` lookup
 | Class                  | When                                                                                       |
 |------------------------|--------------------------------------------------------------------------------------------|
 | `AuthenticationError`  | API key rejection at session bring-up                                                      |
-| `SessionError`         | HPKE setup handshake or rekey failed                                                         |
+| `SessionError`         | HPKE setup handshake failed (also after `session_invalidated`)                               |
 | `OrderError`           | Order rejected by the sequencer; carries `errorCode?: string` (symbolic reason)            |
 | `ConnectionError`      | WebSocket transport failure                                                                |
 | `EncryptionError`      | AES-GCM encrypt / decrypt failure                                                          |

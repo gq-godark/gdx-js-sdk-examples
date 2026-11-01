@@ -14,7 +14,7 @@
 #   │   ├── rest-client-example.ts
 #   │   └── dotenv.ts                     (shared .env loader + error printer)
 #   └── sdk/
-#       └── godark-sdk-<version>.tgz      (prebuilt @godark/sdk npm tarball)
+#       └── gq-godark-sdk-<version>.tgz   (prebuilt @godark/sdk npm tarball)
 #
 # Recipients unzip, optionally `cp .env.example .env`, then:
 #   npm install         # hydrates devDeps + @godark/sdk from sdk/

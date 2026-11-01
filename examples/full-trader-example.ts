@@ -126,7 +126,6 @@ function onError(err: GodarkError): void {
 }
 
 function makeClient(): GodarkClient {
-  const legacyKey = envFirst(['GODARK_API_KEY', 'GDX_API_KEY']);
   const hpkePin = envFirst(
     [
       'GODARK_HPKE_STATIC_PUBLIC_KEY',
@@ -144,20 +143,11 @@ function makeClient(): GodarkClient {
     autoReconnect: true,
     onError,
   };
-  if (legacyKey) {
-    return new GodarkClient({
-      ...common,
-      apiKey: legacyKey,
-      ...(envFirst(['GODARK_ACCOUNT', 'GDX_ACCOUNT'], '')
-        ? { account: envFirst(['GODARK_ACCOUNT', 'GDX_ACCOUNT'], '') }
-        : {}),
-    });
-  }
   const kid = envFirst(['GODARK_API_KEY_ID', 'GDX_API_KEY_ID'], DEFAULT_API_KEY_ID);
   const privateKey = privateKeyFromEnv();
   if (kid === DEFAULT_API_KEY_ID || !privateKey) {
     throw new GodarkError(
-      'Set GODARK_API_KEY_ID and GODARK_PRIVATE_KEY (or GODARK_PRIVATE_KEY_PATH), or legacy GODARK_API_KEY',
+      'Set GODARK_API_KEY_ID and GODARK_PRIVATE_KEY (or GODARK_PRIVATE_KEY_PATH)',
     );
   }
   return new GodarkClient({
@@ -198,7 +188,6 @@ async function withReconnect<T>(
 async function cancelViaRest(orderId: string): Promise<void> {
   const kid = envFirst(['GODARK_API_KEY_ID', 'GDX_API_KEY_ID']);
   const privateKey = privateKeyFromEnv();
-  const legacy = envFirst(['GODARK_API_KEY', 'GDX_API_KEY']);
   const restBase = envFirst(['GODARK_REST_URL', 'GDX_REST_URL'], '') || undefined;
   const edge = envFirst(['GODARK_EDGE_URL', 'GDX_EDGE_URL'], '');
   const restBaseUrl =
@@ -215,13 +204,7 @@ async function cancelViaRest(orderId: string): Promise<void> {
           ...(restBaseUrl ? { restBaseUrl } : {}),
           ...(account ? { account } : {}),
         })
-      : legacy
-        ? new GodarkRestClient({
-            apiKey: legacy,
-            ...(restBaseUrl ? { restBaseUrl } : {}),
-            ...(account ? { account } : {}),
-          })
-        : null;
+      : null;
   if (!rest) throw new Error('no credentials for REST cleanup cancel');
   try {
     await rest.connect();

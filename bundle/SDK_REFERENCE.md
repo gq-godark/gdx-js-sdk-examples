@@ -123,7 +123,7 @@ await md.disconnect();
 
 ## GodarkRestClient API
 
-After `connect()`, `authenticatedAccount` exposes the canonical Solana account identity (`authenticatedUserUuid` is a deprecated compatibility alias).
+After `connect()`, `authenticatedAccount` exposes the canonical Solana account identity.
 
 `connect()` stores `account` (`GODARK_ACCOUNT` / `GDX_ACCOUNT`). It does not mint an access token. Each protected request is Ed25519-signed. Authenticated snapshots and reads: `getOpenOrders`, `getPositions`, `getAccount`, `getOrder`, and `getOrderByClientOrderId`. The current edge does not expose leverage reads (`GET /api/v1/leverage` returns 405); use encrypted `updateLeverage` and the WebSocket `leverage_settings` stream. Encrypted trading: `placeOrder`, `cancelOrder`, `cancelOrderByClientId`, `modifyOrder`, `updateLeverage`, `massQuote`, `batchCancel`, and `batchModify`. `awaitTerminalStatus` polls order state. Public `getFundingRates`, `getOpenInterest`, and `getVolume` reads require no connection. A bot-generated client-order id is sealed inside the encrypted place. The sequencer owns the live mapping. There is no `POST /orders/_register_coid`. Query by that id before retrying an unknown place, then cancel the venue order id. Disconnect does not cancel resting orders. Use `GodarkClient` when persistent private push streams are required.
 
@@ -160,7 +160,7 @@ Prices, sizes, quote notional, min fill, trigger, take-profit, and stop-loss on 
 `GodarkError` is the base class for every error type the SDK throws. Concrete subclasses (all in the public exports):
 
 - `AuthenticationError` — API key auth failed
-- `SessionError` — HPKE setup handshake or rekey failed
+- `SessionError` — HPKE setup handshake failed (also after `session_invalidated`)
 - `OrderError` — server rejected the order; carries `errorCode?: string` for the symbolic reason (e.g. `'PRICE_DEVIATION_TOO_LARGE'`, `'MARGIN_INSUFFICIENT'`). The shared `examples/dotenv.ts` has a `printOrderError(op, err)` helper that surfaces this.
 - `ConnectionError` — WebSocket transport failure
 - `EncryptionError` — AES-GCM encrypt / decrypt failed

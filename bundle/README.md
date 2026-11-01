@@ -86,7 +86,7 @@ Add the tarball from `sdk/` to your `package.json`:
 {
   "type": "module",
   "dependencies": {
-    "@godark/sdk": "file:path/to/this-bundle/sdk/godark-sdk-0.2.0.tgz"
+    "@godark/sdk": "file:path/to/this-bundle/sdk/gq-godark-sdk-0.2.0.tgz"
   }
 }
 ```
