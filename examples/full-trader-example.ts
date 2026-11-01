@@ -22,7 +22,7 @@ import {
   type MassQuoteLegInput,
   type OrderAck,
   type OrderUpdate,
-  type PositionUpdate,
+  type PositionsSnapshot,
   type TransportOptions,
 } from '@godark/sdk';
 
@@ -72,7 +72,7 @@ const transportOptions: TransportOptions = {
 };
 
 const orderLog: OrderUpdate[] = [];
-const positionLog: PositionUpdate[] = [];
+const positionLog: PositionsSnapshot[] = [];
 let fundingCount = 0;
 let leverageCount = 0;
 
@@ -110,11 +110,13 @@ function onOrder(update: OrderUpdate): void {
   );
 }
 
-function onPosition(update: PositionUpdate): void {
-  positionLog.push(update);
-  console.log(
-    `POS    side=${update.side.padEnd(4)}  size=${update.size.padEnd(8)}  entry=${update.entryPrice}`,
-  );
+function onPositionsSnapshot(snap: PositionsSnapshot): void {
+  positionLog.push(snap);
+  for (const row of snap.rows) {
+    console.log(
+      `POS    side=${row.side.padEnd(4)}  size=${row.size.padEnd(8)}  entry=${row.entryPrice}`,
+    );
+  }
 }
 
 function onReconnect(): void {
@@ -226,7 +228,7 @@ async function runStrategy(): Promise<void> {
 
   const client = makeClient();
   client.onOrderUpdate(onOrder);
-  client.onPositionUpdate(onPosition);
+  client.onPositionsSnapshot(onPositionsSnapshot);
   client.onFundingRateUpdate(onFunding);
   client.onLeverageSettings(onLeverageSettings);
   client.onReconnect(onReconnect);
