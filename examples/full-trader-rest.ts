@@ -21,6 +21,7 @@ import {
   resolveTickSize,
   sleep,
 } from './dotenv.js';
+import { assertOrderAbsent } from './trade-safety.js';
 
 const SYMBOL = 'BTC-USDC-PERP';
 
@@ -103,6 +104,11 @@ async function main(): Promise<void> {
     }
     orderId = undefined;
     console.log('cancelled', cancelAck.orderId);
+    const open = await client.getOpenOrders();
+    assertOrderAbsent(
+      open.rows.map((row) => row.orderId),
+      cancelAck.orderId,
+    );
   } catch (err) {
     failed = true;
     printOrderError('full-trader-rest', err);
