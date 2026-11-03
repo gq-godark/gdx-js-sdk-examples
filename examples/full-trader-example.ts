@@ -106,7 +106,7 @@ function onOrder(update: OrderUpdate): void {
     .filter(Boolean)
     .join("  ");
   console.log(
-    `ORDER  ${update.updateType.padEnd(6)}  id=${update.orderId.padEnd(8)}  status=${update.status.padEnd(10)}  filled=${update.filledQty}  remaining=${update.remainingQty}${badges ? `  ${badges}` : ""}`,
+    `ORDER  ${(update.updateType ?? "?").padEnd(6)}  id=${update.orderId.padEnd(8)}  status=${(update.status ?? "?").padEnd(10)}  filled=${update.filledQty}  remaining=${update.remainingQty}${badges ? `  ${badges}` : ""}`,
   );
 }
 
@@ -114,7 +114,7 @@ function onPositionsSnapshot(snap: PositionsSnapshot): void {
   positionLog.push(snap);
   for (const row of snap.rows) {
     console.log(
-      `POS    side=${row.side.padEnd(4)}  size=${row.size.padEnd(8)}  entry=${row.entryPrice}`,
+      `POS    side=${(row.side ?? "?").padEnd(4)}  size=${row.size.padEnd(8)}  entry=${row.entryPrice}`,
     );
   }
 }

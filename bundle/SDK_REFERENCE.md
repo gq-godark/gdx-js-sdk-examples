@@ -94,7 +94,7 @@ To consume `@godark/sdk` from your own project outside this repo:
 | `cancelOrder` | `cancelOrder(orderId: string, symbol: string) -> Promise<OrderAck>`                                                   | Cancel an open order                     |
 | `massQuote`  | `massQuote(symbol, legs, postOnly?): Promise<MassQuoteAck>` | Bulk cancel-replace ladder |
 | `batchCancel` | `batchCancel(symbol, orderIds): Promise<BatchCancelAck>` | Cancel multiple resting orders |
-| `modifyOrder` | `modifyOrder(orderId: string, symbol: string, opts: ModifyOrderOptions) -> Promise<OrderAck>`                         | Modify price, quantity, and/or stop trigger (`newTriggerPrice`) |
+| `modifyOrder` | `modifyOrder(orderId: string, symbol: string, opts: ModifyOrderOptions) -> Promise<OrderAck>`                         | Modify price and/or quantity                                   |
 | `batchModify` | `batchModify(symbol, legs): Promise<BatchModifyAck>` | Modify multiple resting orders |
 | `cancelAllOrders` | `cancelAllOrders(symbol?): Promise<CountAck>` | Cancel one market or all markets |
 | `closeAll` | `closeAll(symbol?): Promise<CountAck>` | Close one market or all positions |
@@ -120,8 +120,6 @@ The SDK exposes both **callback** and **async-iterator** forms for each private 
 | `onPositionsSnapshot(...)`                       | `positionsSnapshots()`                                         | Full positions snapshots (authoritative; no per-fill position stream) |
 | `onTpslUpdate(...)`                              | `tpslUpdates()`                                                  | TP/SL lifecycle (armed, triggered, cancelled)       |
 | `onOpenOrdersSnapshot(...)`                      | `openOrdersSnapshots()`                                        | Full open-orders snapshots                         |
-| `onSystemHealth(...)`                            | `systemHealthUpdates()`                                        | Sequencer health                                   |
-| `onBalanceUpdate(...)`                           | `balanceUpdates()`                                             | Collateral balance                                 |
 | `onFundingRateUpdate(...)`                       | `fundingRateUpdates()`                                         | Funding rates                                      |
 | `onLeverageSettings(...)`                        | `leverageSettingsUpdates()`                                    | Per-market leverage settings                       |
 | `onAccountSummary((u: AccountSummaryUpdate) => void)` | (no iterator form) | Account totals: `summary` is an `AccountSummary` or absent (unknown, not zero); `asOfTx` |
@@ -134,9 +132,9 @@ The iterator form uses an internal **bounded ring buffer** (size controlled by `
 ### Private orders and place recovery
 
 - `clientOrderId` is optional. When set, it is trimmed and must be 1-64 chars of `[A-Za-z0-9_-]`. A blank value throws `RangeError` before any send. Use a new id per order: a live, filled, or cancelled order locks its id for 24 h, and a second place with that id returns the original order.
-- `getOrder(orderId)` and `getOrderByClientOrderId(id)` return a `PrivateOrder`. An unknown id and another account's id give the same `OrderError` with `errorCode` `'ORDER_NOT_FOUND'` (2003). An admission reject is a `REJECTED` row with order id `'0'`. A fired stop is a `TRIGGERED` row with `triggeredOrderId` (the child).
-- `cancelOrderByClientId(id)` looks up the row, uses its symbol, and refuses a terminal row (`FILLED`, `CANCELLED`, `REJECTED`, `TRIGGERED`).
-- If a place times out, disconnects, or gets HTTP 408/500/502/503/504, the SDK does not place again. With a `clientOrderId` it runs Get Order by that id: a found row returns the order (`TRIGGERED` counts as placed); a `REJECTED` row throws `OrderError` with the catalog name; `ORDER_NOT_FOUND` throws `RetryablePlaceError` (safe to retry with the same id); anything else throws `UnknownOutcomeError`. Without a `clientOrderId` an unknown outcome throws `UnknownOutcomeError`.
+- `getOrder(orderId)` and `getOrderByClientOrderId(id)` return a `PrivateOrder`. An unknown id and another account's id give the same `OrderError` with `errorCode` `'ORDER_NOT_FOUND'` (2003). An admission reject is a `REJECTED` row with order id `'0'`.
+- `cancelOrderByClientId(id)` looks up the row, uses its symbol, and refuses a terminal row (`FILLED`, `CANCELLED`, `REJECTED`).
+- If a place times out, disconnects, or gets HTTP 408/500/502/503/504, the SDK does not place again. With a `clientOrderId` it runs Get Order by that id: a found row returns the order; a `REJECTED` row throws `OrderError` with the catalog name; `ORDER_NOT_FOUND` throws `RetryablePlaceError` (safe to retry with the same id); anything else throws `UnknownOutcomeError`. Without a `clientOrderId` an unknown outcome throws `UnknownOutcomeError`.
 - Limit prices must be a multiple of `tick_size` and quantities a multiple of `lot_size` from `GET /api/v1/instruments` (localnet ticks: BTC 0.5, ETH 0.05, SOL 0.01).
 
 ### Error sink
@@ -211,15 +209,15 @@ The same `TransportOptions` shape used by `GodarkClient` is accepted by the `Mar
 String unions exposed by the public API:
 
 - `Side`: `'BUY'`, `'SELL'`
-- `OrderType`: `'MARKET'`, `'LIMIT'`, `'PEG'`, `'STOP_MARKET'`, `'STOP_LIMIT'`
+- `OrderType`: `'MARKET'`, `'LIMIT'`, `'PEG'`
 - `TimeInForce`: `'GTC'`, `'IOC'`, `'FOK'`, `'GTD'`
-- `OrderStatus`: `'NEW'`, `'PARTIALLY_FILLED'`, `'FILLED'`, `'CANCELLED'`, `'REJECTED'`, `'TRIGGERED'`
+- `OrderStatus`: `'NEW'`, `'PARTIALLY_FILLED'`, `'FILLED'`, `'CANCELLED'`, `'REJECTED'`
 - `OrderUpdateType`: `'OPEN'`, `'FILLED'`, `'PARTIALLY_FILLED'`, `'CANCELLED'`, `'REJECTED'`, `'MODIFIED'`, `'CANCEL_REJECTED'`, `'MODIFY_REJECTED'`
 - `CancelReason`: `'USER_REQUESTED'`, `'IOC_REMAINDER'`, `'FOK_NOT_FILLED'`, `'EXPIRED'`, `'SYSTEM'`, `'ADL'`, `'LIQUIDATED_CANCELED'`, `'MARGIN_CANCELED'`, `'REDUCE_ONLY'`, `'STP_EXPIRE_TAKER'`, `'STP_CANCEL_RESTING'`
 
-Prices, sizes, quote notional, min fill, trigger, take-profit, and stop-loss on `placeOrder` / `modifyOrder` / `massQuote` / `batchModify` / TP-SL are **decimal strings only** (e.g. `price: '67500.5'`, `quantity: '0.01'`). Numbers and floats are rejected; pass the user-typed decimal string.
+Prices, sizes, quote notional, min fill, take-profit, and stop-loss on `placeOrder` / `modifyOrder` / `massQuote` / `batchModify` / TP-SL are **decimal strings only** (e.g. `price: '67500.5'`, `quantity: '0.01'`). Numbers and floats are rejected; pass the user-typed decimal string.
 
-`PlaceOrderOptions` (on `placeOrder`) also accepts `reduceOnly`, `postOnly`, `stpMode`, `pegOffsetBps` (signed bps vs Pyth mark for `PEG`), `triggerPrice` (mark trigger for stops, decimal string), `takeProfitPrice`, `stopLossPrice` (decimal strings), and `slippageBps`. `slippageBps` applies only to `MARKET` and `STOP_MARKET`. Omit it to use the venue max walk cap (localnet 5%); typical explicit values are 50–500 bps (0.5%–5%).
+`PlaceOrderOptions` (on `placeOrder`) also accepts `reduceOnly`, `postOnly`, `stpMode`, `pegOffsetBps` (signed bps vs Pyth mark for `PEG`), `takeProfitPrice`, `stopLossPrice` (decimal strings), and `slippageBps`. `slippageBps` applies only to `MARKET`. Omit it to use the venue max walk cap (localnet 5%); typical explicit values are 50–500 bps (0.5%–5%).
 
 `PEG` pegs to the Pyth oracle mark (not book mid/bid/ask). Use `pegOffsetBps` or an absolute `price` offset (decimal string). Peg is incompatible with post-only. `clientOrderId` is sealed inside the encrypted place. The sequencer owns the live mapping.
 

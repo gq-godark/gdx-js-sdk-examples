@@ -74,7 +74,7 @@ Follow the examples in this order against the hosted edge (`wss://api.godark-dex
 3. **REST** — `npm run rest-client` reads public funding, open interest, and volume, then signs protected snapshots. Set `GODARK_ACCOUNT` (localnet dev account `4uQeVj5tqViQh7yWWGStvkEG1Zmhx6uasJtWCJziofM`). There is no `POST /api/v1/auth/token`.
 4. **WebSocket login** — key-pair login signs `{timestamp}GET/ws/v1` with the Ed25519 private key (empty body) and sends `api_key`, timestamp, and signature.
 5. **Subscribe** — channels on this edge are `orders`, `positions`, `volume`, `open_interest`, and `funding_rate`. Trades and the L2 order book are not on `/ws/v1`.
-6. **Place** — prices, sizes, quote notional, min fill, trigger, take-profit, and stop-loss are decimal strings (`"0.001"`, `"67500.5"`). Numbers are rejected. These samples place post-only `LIMIT` orders priced off the live mark (at least 500 away) and cancel them. `slippageBps` is only for `MARKET` and `STOP_MARKET`. `PEG` cannot be combined with post-only.
+6. **Place** — prices, sizes, quote notional, min fill, take-profit, and stop-loss are decimal strings (`"0.001"`, `"67500.5"`). Numbers are rejected. These samples place post-only `LIMIT` orders priced off the live mark (at least 500 away) and cancel them. `slippageBps` is only for `MARKET`. `PEG` cannot be combined with post-only.
 7. **Read a position** — `npm run full-trader-rest` calls `getPositions`, or subscribe to `positions` in `npm run full-trader`.
 8. **Cancel** — quickstart calls `cancelOrder` on the order id just placed; the REST trader does the same.
 
@@ -125,7 +125,7 @@ npm run full-trader-rest
 | `full-trader-rest`    | `examples/full-trader-rest.ts`      | One-shot HPKE REST snapshots plus place / modify / cancel round trip |
 
 These examples place post-only **`LIMIT`** orders only.
-Prices, sizes, quote notional, min fill, trigger, take-profit, and stop-loss in the SDK API are **decimal strings only** (e.g. `price: '67500.5'`, `quantity: '0.01'`). Numbers and floats are rejected.
+Prices, sizes, quote notional, min fill, take-profit, and stop-loss in the SDK API are **decimal strings only** (e.g. `price: '67500.5'`, `quantity: '0.01'`). Numbers and floats are rejected.
 
 ## Packaging for market makers
 
