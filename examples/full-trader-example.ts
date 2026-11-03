@@ -270,9 +270,13 @@ async function runStrategy(): Promise<void> {
     await client.subscribe(['orders', 'positions', 'funding_rate']);
     console.log('Subscribed to order + position + funding updates');
 
-    // `client.updateLeverage(SYMBOL, leverage)` is available over this encrypted
-    // WebSocket. This reference flow avoids changing account configuration.
-    console.log('Skipping leverage mutation in the reference flow.');
+    console.log('Setting leverage to 1 via client.updateLeverage...');
+    try {
+      const levAck = await client.updateLeverage(SYMBOL, 1);
+      console.log(`updateLeverage: success=${levAck.success} orderId=${levAck.orderId ?? ''}`);
+    } catch (e) {
+      console.error('updateLeverage failed:', e);
+    }
 
     const buyPx = postOnlyBuyPrice(mark, 0, tick);
     console.log(`Placing post-only BUY @ ${buyPx} qty=${MAX_DEMO_QTY} (mark=${mark})...`);
