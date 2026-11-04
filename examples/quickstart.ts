@@ -69,9 +69,10 @@ async function withOneRetry<T>(
 async function main(): Promise<void> {
   loadDotenv();
 
-  const legacyKey = envFirst(['GODARK_API_KEY', 'GDX_API_KEY']);
   const edge = envFirst(['GODARK_EDGE_URL', 'GDX_EDGE_URL']);
   const account = envFirst(['GODARK_ACCOUNT', 'GDX_ACCOUNT']);
+  const apiKeyId = envFirst(['GODARK_API_KEY_ID', 'GDX_API_KEY_ID']);
+  const privateKey = privateKeyFromEnv();
   const clientOpts: ConstructorParameters<typeof GodarkClient>[0] = {
     environment: Environment.Testnet,
     autoReconnect: true,
@@ -79,21 +80,13 @@ async function main(): Promise<void> {
     ...(edge ? { baseUrl: edge } : {}),
     ...(account ? { account } : {}),
   };
-  if (legacyKey) {
-    Object.assign(clientOpts, {
-      apiKey: legacyKey,
-    });
-  } else {
-    const apiKeyId = envFirst(['GODARK_API_KEY_ID', 'GDX_API_KEY_ID']);
-    const privateKey = privateKeyFromEnv();
-    if (!apiKeyId || !privateKey) {
-      console.error(
-        'Set GODARK_API_KEY_ID and GODARK_PRIVATE_KEY (or GODARK_PRIVATE_KEY_PATH), or legacy GODARK_API_KEY',
-      );
-      process.exit(1);
-    }
-    Object.assign(clientOpts, { apiKeyId, privateKey });
+  if (!apiKeyId || !privateKey) {
+    console.error(
+      'Set GODARK_API_KEY_ID and GODARK_PRIVATE_KEY (or GODARK_PRIVATE_KEY_PATH)',
+    );
+    process.exit(1);
   }
+  Object.assign(clientOpts, { apiKeyId, privateKey });
 
   let mark: number;
   const tick = await resolveTickSize(SYMBOL);

@@ -38,7 +38,7 @@ The MM examples expect:
 
 - `GODARK_API_KEY_ID` (required)
 - `GODARK_PRIVATE_KEY` (PKCS#8 PEM Ed25519 private key) or `GODARK_PRIVATE_KEY_PATH` (PEM file) — required. Passed as the `privateKey` option. `apiSecret` is a deprecated alias. There is no passphrase.
-- `GDX_HPKE_STATIC_PUBLIC_KEY` (required for Localnet; Testnet and Devnet pins are baked in) — sequencer static X25519 public key (64 hex chars). Aliases: `GDX_HPKE_STATIC_PUBKEY`, `GODARK_HPKE_STATIC_PUBLIC_KEY`. Or set `hpkeStaticPublicKeyHex` on `GodarkClientOptions`.
+- `GDX_HPKE_STATIC_PUBLIC_KEY` (required for Localnet; Testnet and Devnet pins are baked in) — sequencer static X25519 public key (64 hex chars). Also read: `GODARK_HPKE_STATIC_PUBLIC_KEY`. Or set `hpkeStaticPublicKeyHex` on `GodarkClientOptions`.
 - `GODARK_EDGE_URL` (optional, defaults to `wss://api.godark-dex.com`)
 
 Use `.env.example` as the template for your local `.env`. The shared helper `examples/dotenv.ts` (`loadDotenv` + `printOrderError`) is reused by both example scripts.
@@ -50,7 +50,7 @@ In this repository, the example scripts depend on the vendored tarball via the `
 ```json
 {
   "dependencies": {
-    "@godark/sdk": "file:./sdk/godark-sdk-0.2.0.tgz"
+    "@godark/sdk": "file:./sdk/gq-godark-sdk-0.2.0.tgz"
   }
 }
 ```
@@ -94,7 +94,7 @@ To consume `@godark/sdk` from your own project outside this repo:
 | `cancelOrder` | `cancelOrder(orderId: string, symbol: string) -> Promise<OrderAck>`                                                   | Cancel an open order                     |
 | `massQuote`  | `massQuote(symbol, legs, postOnly?): Promise<MassQuoteAck>` | Bulk cancel-replace ladder |
 | `batchCancel` | `batchCancel(symbol, orderIds): Promise<BatchCancelAck>` | Cancel multiple resting orders |
-| `modifyOrder` | `modifyOrder(orderId: string, symbol: string, opts: ModifyOrderOptions) -> Promise<OrderAck>`                         | Modify price, quantity, and/or stop trigger (`newTriggerPrice`) |
+| `modifyOrder` | `modifyOrder(orderId: string, symbol: string, opts: ModifyOrderOptions) -> Promise<OrderAck>`                         | Modify price and/or quantity                                   |
 | `batchModify` | `batchModify(symbol, legs): Promise<BatchModifyAck>` | Modify multiple resting orders |
 | `cancelAllOrders` | `cancelAllOrders(symbol?): Promise<CountAck>` | Cancel one market or all markets |
 | `closeAll` | `closeAll(symbol?): Promise<CountAck>` | Close one market or all positions |
@@ -117,11 +117,9 @@ The SDK exposes both **callback** and **async-iterator** forms for each private 
 | Callback                                          | Iterator                                                        | Stream                                              |
 |---------------------------------------------------|-----------------------------------------------------------------|-----------------------------------------------------|
 | `onOrderUpdate((u: OrderUpdate) => void)`         | `orderUpdates(): AsyncIterableIterator<OrderUpdate>`            | Order lifecycle (`OPEN` / `FILLED` / ...)           |
-| `onPositionUpdate((u: PositionUpdate) => void)`   | `positionUpdates(): AsyncIterableIterator<PositionUpdate>`      | Per-fill position deltas                            |
-| `onPositionsSnapshot(...)`                       | `positionsSnapshots()`                                         | Full positions snapshots                           |
+| `onPositionsSnapshot(...)`                       | `positionsSnapshots()`                                         | Full positions snapshots (authoritative; no per-fill position stream) |
+| `onTpslUpdate(...)`                              | `tpslUpdates()`                                                  | TP/SL lifecycle (armed, triggered, cancelled)       |
 | `onOpenOrdersSnapshot(...)`                      | `openOrdersSnapshots()`                                        | Full open-orders snapshots                         |
-| `onSystemHealth(...)`                            | `systemHealthUpdates()`                                        | Sequencer health                                   |
-| `onBalanceUpdate(...)`                           | `balanceUpdates()`                                             | Collateral balance                                 |
 | `onFundingRateUpdate(...)`                       | `fundingRateUpdates()`                                         | Funding rates                                      |
 | `onLeverageSettings(...)`                        | `leverageSettingsUpdates()`                                    | Per-market leverage settings                       |
 | `onAccountSummary((u: AccountSummaryUpdate) => void)` | (no iterator form) | Account totals: `summary` is an `AccountSummary` or absent (unknown, not zero); `asOfTx` |
@@ -134,9 +132,9 @@ The iterator form uses an internal **bounded ring buffer** (size controlled by `
 ### Private orders and place recovery
 
 - `clientOrderId` is optional. When set, it is trimmed and must be 1-64 chars of `[A-Za-z0-9_-]`. A blank value throws `RangeError` before any send. Use a new id per order: a live, filled, or cancelled order locks its id for 24 h, and a second place with that id returns the original order.
-- `getOrder(orderId)` and `getOrderByClientOrderId(id)` return a `PrivateOrder`. An unknown id and another account's id give the same `OrderError` with `errorCode` `'ORDER_NOT_FOUND'` (2003). An admission reject is a `REJECTED` row with order id `'0'`. A fired stop is a `TRIGGERED` row with `triggeredOrderId` (the child).
-- `cancelOrderByClientId(id)` looks up the row, uses its symbol, and refuses a terminal row (`FILLED`, `CANCELLED`, `REJECTED`, `TRIGGERED`).
-- If a place times out, disconnects, or gets HTTP 408/500/502/503/504, the SDK does not place again. With a `clientOrderId` it runs Get Order by that id: a found row returns the order (`TRIGGERED` counts as placed); a `REJECTED` row throws `OrderError` with the catalog name; `ORDER_NOT_FOUND` throws `RetryablePlaceError` (safe to retry with the same id); anything else throws `UnknownOutcomeError`. Without a `clientOrderId` an unknown outcome throws `UnknownOutcomeError`.
+- `getOrder(orderId)` and `getOrderByClientOrderId(id)` return a `PrivateOrder`. An unknown id and another account's id give the same `OrderError` with `errorCode` `'ORDER_NOT_FOUND'` (2003). An admission reject is a `REJECTED` row with order id `'0'`.
+- `cancelOrderByClientId(id)` looks up the row, uses its symbol, and refuses a terminal row (`FILLED`, `CANCELLED`, `REJECTED`).
+- If a place times out, disconnects, or gets HTTP 408/500/502/503/504, the SDK does not place again. With a `clientOrderId` it runs Get Order by that id: a found row returns the order; a `REJECTED` row throws `OrderError` with the catalog name; `ORDER_NOT_FOUND` throws `RetryablePlaceError` (safe to retry with the same id); anything else throws `UnknownOutcomeError`. Without a `clientOrderId` an unknown outcome throws `UnknownOutcomeError`.
 - Limit prices must be a multiple of `tick_size` and quantities a multiple of `lot_size` from `GET /api/v1/instruments` (localnet ticks: BTC 0.5, ETH 0.05, SOL 0.01).
 
 ### Error sink
@@ -148,7 +146,7 @@ const client = new GodarkClient({
 });
 ```
 
-`onError` surfaces non-fatal SDK errors (rekey failures, decrypt failures on stray frames, queue overruns). Fatal errors are **thrown** from the awaited methods (`connect`, `placeOrder`, `cancelOrder`, `modifyOrder`, `subscribe`, `disconnect`); they are not delivered via `onError`.
+`onError` surfaces non-fatal SDK errors (HPKE setup failures after `session_invalidated`, decrypt failures on stray frames, queue overruns, throwing listeners). Fatal errors are **thrown** from the awaited methods (`connect`, `placeOrder`, `cancelOrder`, `modifyOrder`, `subscribe`, `disconnect`); they are not delivered via `onError`.
 
 ### Concurrency rule
 
@@ -156,7 +154,7 @@ Trading commands may be in flight concurrently. The SDK serializes HPKE nonce as
 
 ## MarketDataClient
 
-Public feeds on this edge's `/ws/v1` are `volume`, `open_interest`, and `funding_rate` (`subscribePublicChannel`). No authentication. Trades and the L2 order book are not served on `/ws/v1`; `subscribeOrderbook` throws on that path.
+Public feeds on this edge's `/ws/v1` are `volume`, `open_interest`, and `funding_rate` (`subscribePublicChannel`). No authentication. GoDark is a darkpool: there is no public order book or trade tape.
 
 ```typescript
 import { MarketDataClient } from '@godark/sdk';
@@ -173,7 +171,7 @@ The same `TransportOptions` shape used by `GodarkClient` is accepted by the `Mar
 
 ## GodarkRestClient (one-shot HPKE REST)
 
-`GodarkRestClient` is exported from the npm tarball and demonstrated by the bundled REST examples. After `connect()`, `authenticatedAccount` exposes the canonical Solana account identity (`authenticatedUserUuid` is a deprecated compatibility alias).
+`GodarkRestClient` is exported from the npm tarball and demonstrated by the bundled REST examples. After `connect()`, `authenticatedAccount` exposes the canonical Solana account identity.
 
 `connect()` stores `account` (`GODARK_ACCOUNT` / `GDX_ACCOUNT` when omitted). It does not call `POST /api/v1/auth/token`. Each protected REST request is Ed25519-signed (`API-Key`, `API-Timestamp`, and `API-Signature`) over the timestamp, method, full path, and raw body. Public `GET /api/v1/time`, `/instruments`, and `/rate-limits` stay unsigned. Supported authenticated snapshots and reads are `getOpenOrders`, `getPositions`, `getAccount`, `getOrder`, and `getOrderByClientOrderId`. The current edge does not expose leverage reads (`GET /api/v1/leverage` returns 405); use encrypted `updateLeverage` and the WebSocket `leverage_settings` stream. Supported encrypted trading methods are `placeOrder`, `cancelOrder`, `cancelOrderByClientId`, `modifyOrder`, `updateLeverage`, `massQuote`, `batchCancel`, and `batchModify`; `awaitTerminalStatus` polls order state. Public reads `getFundingRates`, `getOpenInterest`, and `getVolume` do not require `connect()`. A bot-generated client-order id is sealed inside the encrypted place. The sequencer owns the live mapping. There is no `POST /orders/_register_coid`. Query by that id before retrying an unknown place, then cancel the venue order id. Disconnect does not cancel resting orders. The primary market-maker flow still uses `GodarkClient` because its persistent WebSocket session also carries private push streams.
 
@@ -206,32 +204,20 @@ The same `TransportOptions` shape used by `GodarkClient` is accepted by the `Mar
 | `correlationId`                                         | `number`                      | Echoes the client-side request id                    |
 | `timestamp`                                             | `number`                      | Server-side event time (epoch nanos)                 |
 
-### PositionUpdate
-
-Per-fill delta. Use this stream to drive incremental P&L / position accounting between snapshot refreshes.
-
-| Field                                                          | Type                  |
-|----------------------------------------------------------------|-----------------------|
-| `account`, `symbolId`, `side`                                  | identifiers           |
-| `updateType`                                                   | `PositionUpdateType`  |
-| `size`, `entryPrice`, `previousSize`, `fillPrice`, `fillQty`   | `string` (decimal)    |
-| `correlationId`, `timestamp`                                   | `number`              |
-
 ## Enums
 
 String unions exposed by the public API:
 
 - `Side`: `'BUY'`, `'SELL'`
-- `OrderType`: `'MARKET'`, `'LIMIT'`, `'PEG'`, `'STOP_MARKET'`, `'STOP_LIMIT'`
+- `OrderType`: `'MARKET'`, `'LIMIT'`, `'PEG'`
 - `TimeInForce`: `'GTC'`, `'IOC'`, `'FOK'`, `'GTD'`
-- `OrderStatus`: `'NEW'`, `'PARTIALLY_FILLED'`, `'FILLED'`, `'CANCELLED'`, `'REJECTED'`, `'TRIGGERED'`
+- `OrderStatus`: `'NEW'`, `'PARTIALLY_FILLED'`, `'FILLED'`, `'CANCELLED'`, `'REJECTED'`
 - `OrderUpdateType`: `'OPEN'`, `'FILLED'`, `'PARTIALLY_FILLED'`, `'CANCELLED'`, `'REJECTED'`, `'MODIFIED'`, `'CANCEL_REJECTED'`, `'MODIFY_REJECTED'`
-- `PositionUpdateType`: `'SNAPSHOT'`, `'OPEN'`, `'INCREASE'`, `'DECREASE'`, `'CLOSE'`
 - `CancelReason`: `'USER_REQUESTED'`, `'IOC_REMAINDER'`, `'FOK_NOT_FILLED'`, `'EXPIRED'`, `'SYSTEM'`, `'ADL'`, `'LIQUIDATED_CANCELED'`, `'MARGIN_CANCELED'`, `'REDUCE_ONLY'`, `'STP_EXPIRE_TAKER'`, `'STP_CANCEL_RESTING'`
 
-Prices, sizes, quote notional, min fill, trigger, take-profit, and stop-loss on `placeOrder` / `modifyOrder` / `massQuote` / `batchModify` / TP-SL are **decimal strings only** (e.g. `price: '67500.5'`, `quantity: '0.01'`). Numbers and floats are rejected; pass the user-typed decimal string.
+Prices, sizes, quote notional, min fill, take-profit, and stop-loss on `placeOrder` / `modifyOrder` / `massQuote` / `batchModify` / TP-SL are **decimal strings only** (e.g. `price: '67500.5'`, `quantity: '0.01'`). Numbers and floats are rejected; pass the user-typed decimal string.
 
-`PlaceOrderOptions` (on `placeOrder`) also accepts `reduceOnly`, `postOnly`, `stpMode`, `pegOffsetBps` (signed bps vs Pyth mark for `PEG`), `triggerPrice` (mark trigger for stops, decimal string), `takeProfitPrice`, `stopLossPrice` (decimal strings), and `slippageBps`. `slippageBps` applies only to `MARKET` and `STOP_MARKET`. Omit it to use the venue max walk cap (localnet 5%); typical explicit values are 50–500 bps (0.5%–5%).
+`PlaceOrderOptions` (on `placeOrder`) also accepts `reduceOnly`, `postOnly`, `stpMode`, `pegOffsetBps` (signed bps vs Pyth mark for `PEG`), `takeProfitPrice`, `stopLossPrice` (decimal strings), and `slippageBps`. `slippageBps` applies only to `MARKET`. Omit it to use the venue max walk cap (localnet 5%); typical explicit values are 50–500 bps (0.5%–5%).
 
 `PEG` pegs to the Pyth oracle mark (not book mid/bid/ask). Use `pegOffsetBps` or an absolute `price` offset (decimal string). Peg is incompatible with post-only. `clientOrderId` is sealed inside the encrypted place. The sequencer owns the live mapping.
 
@@ -244,7 +230,7 @@ Note: the SDK additionally exposes parallel `*_FROM_PROTO` / `*_TO_PROTO` lookup
 | Class                  | When                                                                                       |
 |------------------------|--------------------------------------------------------------------------------------------|
 | `AuthenticationError`  | API key rejection at session bring-up                                                      |
-| `SessionError`         | HPKE setup handshake or rekey failed                                                         |
+| `SessionError`         | HPKE setup handshake failed (also after `session_invalidated`)                               |
 | `OrderError`           | Order rejected by the sequencer; carries `errorCode?: string` (symbolic reason)            |
 | `ConnectionError`      | WebSocket transport failure                                                                |
 | `EncryptionError`      | AES-GCM encrypt / decrypt failure                                                          |

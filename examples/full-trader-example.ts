@@ -22,7 +22,7 @@ import {
   type MassQuoteLegInput,
   type OrderAck,
   type OrderUpdate,
-  type PositionUpdate,
+  type PositionsSnapshot,
   type TransportOptions,
 } from '@godark/sdk';
 
@@ -72,7 +72,7 @@ const transportOptions: TransportOptions = {
 };
 
 const orderLog: OrderUpdate[] = [];
-const positionLog: PositionUpdate[] = [];
+const positionLog: PositionsSnapshot[] = [];
 let fundingCount = 0;
 let leverageCount = 0;
 
@@ -106,15 +106,17 @@ function onOrder(update: OrderUpdate): void {
     .filter(Boolean)
     .join("  ");
   console.log(
-    `ORDER  ${update.updateType.padEnd(6)}  id=${update.orderId.padEnd(8)}  status=${update.status.padEnd(10)}  filled=${update.filledQty}  remaining=${update.remainingQty}${badges ? `  ${badges}` : ""}`,
+    `ORDER  ${(update.updateType ?? "?").padEnd(6)}  id=${update.orderId.padEnd(8)}  status=${(update.status ?? "?").padEnd(10)}  filled=${update.filledQty}  remaining=${update.remainingQty}${badges ? `  ${badges}` : ""}`,
   );
 }
 
-function onPosition(update: PositionUpdate): void {
-  positionLog.push(update);
-  console.log(
-    `POS    side=${update.side.padEnd(4)}  size=${update.size.padEnd(8)}  entry=${update.entryPrice}`,
-  );
+function onPositionsSnapshot(snap: PositionsSnapshot): void {
+  positionLog.push(snap);
+  for (const row of snap.rows) {
+    console.log(
+      `POS    side=${(row.side ?? "?").padEnd(4)}  size=${row.size.padEnd(8)}  entry=${row.entryPrice}`,
+    );
+  }
 }
 
 function onReconnect(): void {
@@ -126,12 +128,10 @@ function onError(err: GodarkError): void {
 }
 
 function makeClient(): GodarkClient {
-  const legacyKey = envFirst(['GODARK_API_KEY', 'GDX_API_KEY']);
   const hpkePin = envFirst(
     [
       'GODARK_HPKE_STATIC_PUBLIC_KEY',
       'GDX_HPKE_STATIC_PUBLIC_KEY',
-      'GDX_HPKE_STATIC_PUBKEY',
     ],
     '',
   );
@@ -144,20 +144,11 @@ function makeClient(): GodarkClient {
     autoReconnect: true,
     onError,
   };
-  if (legacyKey) {
-    return new GodarkClient({
-      ...common,
-      apiKey: legacyKey,
-      ...(envFirst(['GODARK_ACCOUNT', 'GDX_ACCOUNT'], '')
-        ? { account: envFirst(['GODARK_ACCOUNT', 'GDX_ACCOUNT'], '') }
-        : {}),
-    });
-  }
   const kid = envFirst(['GODARK_API_KEY_ID', 'GDX_API_KEY_ID'], DEFAULT_API_KEY_ID);
   const privateKey = privateKeyFromEnv();
   if (kid === DEFAULT_API_KEY_ID || !privateKey) {
     throw new GodarkError(
-      'Set GODARK_API_KEY_ID and GODARK_PRIVATE_KEY (or GODARK_PRIVATE_KEY_PATH), or legacy GODARK_API_KEY',
+      'Set GODARK_API_KEY_ID and GODARK_PRIVATE_KEY (or GODARK_PRIVATE_KEY_PATH)',
     );
   }
   return new GodarkClient({
@@ -198,7 +189,6 @@ async function withReconnect<T>(
 async function cancelViaRest(orderId: string): Promise<void> {
   const kid = envFirst(['GODARK_API_KEY_ID', 'GDX_API_KEY_ID']);
   const privateKey = privateKeyFromEnv();
-  const legacy = envFirst(['GODARK_API_KEY', 'GDX_API_KEY']);
   const restBase = envFirst(['GODARK_REST_URL', 'GDX_REST_URL'], '') || undefined;
   const edge = envFirst(['GODARK_EDGE_URL', 'GDX_EDGE_URL'], '');
   const restBaseUrl =
@@ -215,13 +205,7 @@ async function cancelViaRest(orderId: string): Promise<void> {
           ...(restBaseUrl ? { restBaseUrl } : {}),
           ...(account ? { account } : {}),
         })
-      : legacy
-        ? new GodarkRestClient({
-            apiKey: legacy,
-            ...(restBaseUrl ? { restBaseUrl } : {}),
-            ...(account ? { account } : {}),
-          })
-        : null;
+      : null;
   if (!rest) throw new Error('no credentials for REST cleanup cancel');
   try {
     await rest.connect();
@@ -243,7 +227,7 @@ async function runStrategy(): Promise<void> {
 
   const client = makeClient();
   client.onOrderUpdate(onOrder);
-  client.onPositionUpdate(onPosition);
+  client.onPositionsSnapshot(onPositionsSnapshot);
   client.onFundingRateUpdate(onFunding);
   client.onLeverageSettings(onLeverageSettings);
   client.onReconnect(onReconnect);
@@ -286,9 +270,13 @@ async function runStrategy(): Promise<void> {
     await client.subscribe(['orders', 'positions', 'funding_rate']);
     console.log('Subscribed to order + position + funding updates');
 
-    // `client.updateLeverage(SYMBOL, leverage)` is available over this encrypted
-    // WebSocket. This reference flow avoids changing account configuration.
-    console.log('Skipping leverage mutation in the reference flow.');
+    console.log('Setting leverage to 1 via client.updateLeverage...');
+    try {
+      const levAck = await client.updateLeverage(SYMBOL, 1);
+      console.log(`updateLeverage: success=${levAck.success} orderId=${levAck.orderId ?? ''}`);
+    } catch (e) {
+      console.error('updateLeverage failed:', e);
+    }
 
     const buyPx = postOnlyBuyPrice(mark, 0, tick);
     console.log(`Placing post-only BUY @ ${buyPx} qty=${MAX_DEMO_QTY} (mark=${mark})...`);

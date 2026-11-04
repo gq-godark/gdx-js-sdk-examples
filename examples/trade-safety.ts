@@ -1,0 +1,10 @@
+/**
+ * Checks shared by the trader samples.
+ * After cancel, the sample's own order id must be absent.
+ */
+
+export function assertOrderAbsent(openIds: readonly string[], ownId: string): void {
+  if (openIds.includes(ownId)) {
+    throw new Error(`order still open: ${ownId}`);
+  }
+}

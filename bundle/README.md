@@ -43,7 +43,7 @@ $EDITOR .env       # fill in your testnet creds
 Optional override:
 
 - `GODARK_EDGE_URL` — override the edge URL (default: public testnet `wss://api.godark-dex.com` via the SDK Testnet environment preset).
-- `GDX_HPKE_STATIC_PUBLIC_KEY` — sequencer HPKE static public key (64 hex). Required for localnet. Aliases: `GDX_HPKE_STATIC_PUBKEY`, `GODARK_HPKE_STATIC_PUBLIC_KEY`, `VITE_GDX_HPKE_STATIC_PUBKEY`.
+- `GDX_HPKE_STATIC_PUBLIC_KEY` — sequencer HPKE static public key (64 hex). Required for localnet. Also read: `GODARK_HPKE_STATIC_PUBLIC_KEY`.
 
 The OS environment always wins over `.env`.
 
@@ -54,7 +54,7 @@ The OS environment always wins over `.env`.
 3. **REST** — `npm run rest-client` signs protected calls with the API key. Set `GODARK_ACCOUNT`. There is no access-token endpoint.
 4. **WebSocket login** — `npm run quickstart` signs `GET /ws/v1` and opens the HPKE session.
 5. **Subscribe** — `orders`, `positions`, `volume`, `open_interest`, `funding_rate`. Trades and L2 order book are not on `/ws/v1`.
-6. **Place** — decimal strings only (`"0.001"`, `"67500.5"`). Samples use post-only `LIMIT` orders at least 500 away from the live mark, then cancel. `slippageBps` only on `MARKET` and `STOP_MARKET`. Peg is incompatible with post-only.
+6. **Place** — decimal strings only (`"0.001"`, `"67500.5"`). Samples use post-only `LIMIT` orders at least 500 away from the live mark, then cancel. `slippageBps` only on `MARKET`. Peg is incompatible with post-only.
 7. **Read a position** — `npm run full-trader-rest` (`getPositions`) or the `positions` channel in `npm run full-trader`.
 8. **Cancel** — by the returned order id.
 
@@ -86,7 +86,7 @@ Add the tarball from `sdk/` to your `package.json`:
 {
   "type": "module",
   "dependencies": {
-    "@godark/sdk": "file:path/to/this-bundle/sdk/godark-sdk-0.2.0.tgz"
+    "@godark/sdk": "file:path/to/this-bundle/sdk/gq-godark-sdk-0.2.0.tgz"
   }
 }
 ```
