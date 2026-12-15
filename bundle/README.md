@@ -25,7 +25,7 @@ These examples place post-only `LIMIT` orders priced off the live mark.
 
 1. Open the testnet frontend: `https://app.godark-dex.com`
 2. Create an account using email sign-up.
-3. Fund the account using the faucet: `https://faucet.godark-dex.com`
+3. Fund the account using the faucet: `https://faucet.circle.com (Solana Devnet)`
 4. In the frontend, go to **Settings → API Key Management** and click **Create API Key**.
 
 ## 3) Configure environment
