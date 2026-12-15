@@ -1,13 +1,13 @@
 # GoDark JavaScript / TypeScript SDK Examples
 
-Official GoDark JS/TS SDK and runnable dark-pool trading examples. The platform-independent SDK tarball is bundled under `./sdk/` (`file:./sdk/*.tgz` in `package.json`) — clone this tag and run `npm install` directly — either download the self-contained [`godark-js-sdk-v0.2.0-testnet-node.zip`](https://github.com/gq-godark/gdx-js-sdk-examples/releases/tag/v0.2.0-testnet) release bundle or clone `-b v0.2.0-testnet` directly.
+Official GoDark JS/TS SDK and runnable dark-pool trading examples. The platform-independent SDK tarball is bundled under `./sdk/` (`file:./sdk/*.tgz` in `package.json`) — either download the self-contained [`godark-js-sdk-v0.2.0-testnet-node.zip`](https://github.com/gq-godark/gdx-js-sdk-examples/releases/tag/v0.2.0-testnet) release bundle or clone `-b v0.2.0-testnet` directly.
 
 - **Requirements:** Node.js 18+ and `npm` 9+ (Linux, macOS, Windows)
 
 ## Onboarding (TestNet)
 
 1. Open the GoDark TestNet app: `https://app.godark-dex.com`
-2. Sign up, fund your wallet via `https://faucet.godark-dex.com`, and deposit USDC into your **Trading Wallet** (collateral vault).
+2. Sign up, fund your wallet via Circle's faucet at `https://faucet.circle.com` (select **Solana Devnet** for USDC, plus Solana Devnet SOL for network fees), and deposit USDC into your **Trading Balance** (collateral vault).
 3. Go to **Settings → API Key Management → Create API Key** and save:
    - **API Key ID** (`gdk_...`)
    - **Ed25519 Private Key** (`PKCS#8 PEM`, displayed once)
@@ -15,7 +15,7 @@ Official GoDark JS/TS SDK and runnable dark-pool trading examples. The platform-
 
 ## Install, build, and run
 
-> **Pre-packaged Release `.zip` option:** Prefer a standalone archive without `git`? Download [`godark-js-sdk-v0.2.0-testnet-node.zip`](https://github.com/gq-godark/gdx-js-sdk-examples/releases/tag/v0.2.0-testnet), run `unzip godark-js-sdk-v0.2.0-testnet-node.zip && cd godark-js-sdk-v0.2.0-testnet-node`, copy `.env.example` to `.env` (`examples/.env` if running Gradle inside `examples/`), and run `npm install && npm run typecheck`.
+> **Pre-packaged Release `.zip` option:** Prefer a standalone archive without `git`? Download [`godark-js-sdk-v0.2.0-testnet-node.zip`](https://github.com/gq-godark/gdx-js-sdk-examples/releases/tag/v0.2.0-testnet), run `unzip godark-js-sdk-v0.2.0-testnet-node.zip && cd godark-js-sdk-v0.2.0-testnet-node`, copy `.env.example` to `.env`, and run `npm install && npm run typecheck`.
 
 ### 1. One-time OS and Node.js LTS setup
 
