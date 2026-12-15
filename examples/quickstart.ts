@@ -26,6 +26,7 @@ import {
 import {
   CANCEL_DELAY_MS,
   MAX_DEMO_QTY,
+  TESTNET_HPKE_PIN,
   envFirst,
   loadDotenv,
   postOnlySellPrice,
@@ -73,12 +74,17 @@ async function main(): Promise<void> {
   const account = envFirst(['GODARK_ACCOUNT', 'GDX_ACCOUNT']);
   const apiKeyId = envFirst(['GODARK_API_KEY_ID', 'GDX_API_KEY_ID']);
   const privateKey = privateKeyFromEnv();
+  const hpkePin = envFirst(
+    ['GODARK_HPKE_STATIC_PUBLIC_KEY', 'GDX_HPKE_STATIC_PUBLIC_KEY'],
+    edge.includes('devnet') ? '' : TESTNET_HPKE_PIN,
+  );
   const clientOpts: ConstructorParameters<typeof GodarkClient>[0] = {
     environment: Environment.Testnet,
     autoReconnect: true,
     onError: (err) => console.warn('SDK (non-fatal):', err.name, err.message),
     ...(edge ? { baseUrl: edge } : {}),
     ...(account ? { account } : {}),
+    ...(hpkePin ? { hpkeStaticPublicKeyHex: hpkePin } : {}),
   };
   if (!apiKeyId || !privateKey) {
     console.error(

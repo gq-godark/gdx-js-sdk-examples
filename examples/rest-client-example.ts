@@ -14,7 +14,14 @@
  */
 import { GodarkRestClient } from '@godark/sdk';
 
-import { envFirst, loadDotenv, privateKeyFromEnv, restBaseFromEnv } from './dotenv.js';
+import {
+  TESTNET_HPKE_PIN,
+  envFirst,
+  loadDotenv,
+  privateKeyFromEnv,
+  resolveAccountFromEnvOrWs,
+  restBaseFromEnv,
+} from './dotenv.js';
 
 async function main(): Promise<void> {
   loadDotenv();
@@ -29,18 +36,17 @@ async function main(): Promise<void> {
   }
 
   const restBaseUrl = restBaseFromEnv();
-  const account = envFirst(['GODARK_ACCOUNT', 'GDX_ACCOUNT']);
-  if (!account) {
-    console.error(
-      'Set GODARK_ACCOUNT (localnet dev account 4uQeVj5tqViQh7yWWGStvkEG1Zmhx6uasJtWCJziofM). The edge does not return an account.',
-    );
-    process.exit(1);
-  }
+  const account = await resolveAccountFromEnvOrWs(apiKeyId, privateKey, restBaseUrl);
+  const hpkePin = envFirst(
+    ['GODARK_HPKE_STATIC_PUBLIC_KEY', 'GDX_HPKE_STATIC_PUBLIC_KEY'],
+    restBaseUrl.includes('devnet') ? '' : TESTNET_HPKE_PIN,
+  );
   const client = new GodarkRestClient({
     apiKeyId,
     privateKey,
     account,
     ...(restBaseUrl ? { restBaseUrl } : {}),
+    ...(hpkePin ? { hpkeStaticPublicKeyHex: hpkePin } : {}),
   });
 
   try {

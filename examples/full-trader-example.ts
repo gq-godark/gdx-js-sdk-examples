@@ -133,7 +133,9 @@ function makeClient(): GodarkClient {
       'GODARK_HPKE_STATIC_PUBLIC_KEY',
       'GDX_HPKE_STATIC_PUBLIC_KEY',
     ],
-    '',
+    EDGE_URL.includes('devnet')
+      ? ''
+      : 'ebd6646795900d8db2fe30a8f990476aef82a0967b312e556f79e955bc778f20',
   );
   const common = {
     environment: Environment.Testnet,

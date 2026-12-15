@@ -12,11 +12,13 @@ import { GodarkRestClient } from '@godark/sdk';
 import {
   CANCEL_DELAY_MS,
   MAX_DEMO_QTY,
+  TESTNET_HPKE_PIN,
   envFirst,
   loadDotenv,
   postOnlyBuyPrice,
   printOrderError,
   privateKeyFromEnv,
+  resolveAccountFromEnvOrWs,
   resolveLiveMark,
   resolveTickSize,
   sleep,
@@ -37,18 +39,23 @@ async function main(): Promise<void> {
       : 'https://api.godark-dex.com');
   const kid = envFirst(['GODARK_API_KEY_ID', 'GDX_API_KEY_ID']);
   const privateKey = privateKeyFromEnv();
-  const account = envFirst(['GODARK_ACCOUNT', 'GDX_ACCOUNT']);
-  if (!kid || !privateKey || !account) {
+  if (!kid || !privateKey) {
     console.error(
-      'Set GODARK_API_KEY_ID, GODARK_PRIVATE_KEY (or GODARK_PRIVATE_KEY_PATH), and GODARK_ACCOUNT (localnet: 4uQeVj5tqViQh7yWWGStvkEG1Zmhx6uasJtWCJziofM)',
+      'Set GODARK_API_KEY_ID and GODARK_PRIVATE_KEY (or GODARK_PRIVATE_KEY_PATH)',
     );
     process.exit(1);
   }
+  const account = await resolveAccountFromEnvOrWs(kid, privateKey, restBaseUrl);
+  const hpkePin = envFirst(
+    ['GODARK_HPKE_STATIC_PUBLIC_KEY', 'GDX_HPKE_STATIC_PUBLIC_KEY'],
+    restBaseUrl.includes('devnet') ? '' : TESTNET_HPKE_PIN,
+  );
   const client = new GodarkRestClient({
     apiKeyId: kid,
     privateKey,
     account,
     restBaseUrl,
+    ...(hpkePin ? { hpkeStaticPublicKeyHex: hpkePin } : {}),
   });
 
   let orderId: string | undefined;
