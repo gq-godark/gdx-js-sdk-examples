@@ -188,6 +188,17 @@ SANITIZE_DIR="$(mktemp -d)"
 tar -xzf "$SHIP_TARBALL" -C "$SANITIZE_DIR"
 cp "${REPO_ROOT}/bundle/sdk/README.md" "$SANITIZE_DIR/package/README.md"
 tar -czf "$DEST/sdk/$TARBALL_NAME" -C "$SANITIZE_DIR" package
+python3 - "$DEST/package-lock.json" "$DEST/sdk/$TARBALL_NAME" <<'PY'
+import base64, hashlib, json, pathlib, sys
+lock_path, tgz_path = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2])
+digest = "sha512-" + base64.b64encode(hashlib.sha512(tgz_path.read_bytes()).digest()).decode()
+lock = json.loads(lock_path.read_text())
+for k, v in lock.get("packages", {}).items():
+    if k == "node_modules/@godark/sdk" or str(v.get("resolved", "")).startswith("file:sdk/"):
+        if "integrity" in v:
+            v["integrity"] = digest
+lock_path.write_text(json.dumps(lock, indent=2) + "\n")
+PY
 rm -rf "$PARITY_DIR" "$SANITIZE_DIR"
 
 # ---- zip ----------------------------------------------------------------
