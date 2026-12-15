@@ -17,6 +17,7 @@ import {
   postOnlyBuyPrice,
   printOrderError,
   privateKeyFromEnv,
+  resolveAccountFromEnvOrWs,
   resolveLiveMark,
   resolveTickSize,
   sleep,
@@ -33,16 +34,16 @@ async function main(): Promise<void> {
     rest ||
     (edge
       ? edge.replace(/^wss:/, 'https:').replace(/^ws:/, 'http:').replace(/\/+$/, '')
-      : 'https://api.godark-dex.com');
+      : 'https://api.devnet.godark-dex.com');
   const kid = envFirst(['GODARK_API_KEY_ID', 'GDX_API_KEY_ID']);
   const privateKey = privateKeyFromEnv();
-  const account = envFirst(['GODARK_ACCOUNT', 'GDX_ACCOUNT']);
-  if (!kid || !privateKey || !account) {
+  if (!kid || !privateKey) {
     console.error(
-      'Set GODARK_API_KEY_ID, GODARK_PRIVATE_KEY (or GODARK_PRIVATE_KEY_PATH), and GODARK_ACCOUNT (localnet: 4uQeVj5tqViQh7yWWGStvkEG1Zmhx6uasJtWCJziofM)',
+      'Set GODARK_API_KEY_ID and GODARK_PRIVATE_KEY (or GODARK_PRIVATE_KEY_PATH)',
     );
     process.exit(1);
   }
+  const account = await resolveAccountFromEnvOrWs(kid, privateKey, restBaseUrl);
   const client = new GodarkRestClient({
     apiKeyId: kid,
     privateKey,
@@ -79,10 +80,6 @@ async function main(): Promise<void> {
     }
     orderId = ack.orderId;
     console.log('placed', ack.orderId, `post-only BUY @ ${price} mark=${mark}`);
-    const byClient = await client.getOrderByClientOrderId(clientOrderId);
-    console.log('getOrderByClientOrderId', byClient.orderId, byClient.status);
-    const byId = await client.getOrder(ack.orderId);
-    console.log('getOrder', byId.orderId, byId.status);
 
     await sleep(CANCEL_DELAY_MS);
 

@@ -12,7 +12,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { DEFAULT_SYMBOLS, GodarkRestClient, OrderError } from '@godark/sdk';
+import { DEFAULT_SYMBOLS, Environment, GodarkClient, GodarkRestClient, OrderError } from '@godark/sdk';
 
 /** Demo size cap: at most 0.001 and at most 4 decimal places. */
 export const MAX_DEMO_QTY = '0.001';
@@ -99,13 +99,13 @@ function toHttpOrigin(url: string): string {
   return u;
 }
 
-/** REST origin from GODARK_REST_URL / GDX_REST_URL, else the edge URL. */
+/** REST origin from GODARK_REST_URL / GDX_REST_URL, else the edge URL, else Devnet. */
 export function restBaseFromEnv(): string {
   const rest = envFirst(['GODARK_REST_URL', 'GDX_REST_URL'], '');
   if (rest) return toHttpOrigin(rest);
   const edge = envFirst(['GODARK_EDGE_URL', 'GDX_EDGE_URL'], '');
   if (edge) return toHttpOrigin(edge);
-  return '';
+  return 'https://api.devnet.godark-dex.com';
 }
 
 function asNumber(v: unknown): number | undefined {
@@ -219,5 +219,41 @@ export function printOrderError(operation: string, err: unknown): void {
     console.error(`${operation}: ${err.name}: ${err.message}`);
   } else {
     console.error(`${operation}:`, err);
+  }
+}
+
+/** Resolve account from GODARK_ACCOUNT / GDX_ACCOUNT, else via WebSocket login. */
+export async function resolveAccountFromEnvOrWs(
+  apiKeyId: string,
+  privateKey: string,
+  baseUrl?: string,
+): Promise<string> {
+  const configured = envFirst(['GODARK_ACCOUNT', 'GDX_ACCOUNT']);
+  if (configured) return configured;
+  const target = baseUrl || restBaseFromEnv();
+  if (target.includes('127.0.0.1') || target.includes('localhost')) {
+    return '4uQeVj5tqViQh7yWWGStvkEG1Zmhx6uasJtWCJziofM';
+  }
+  const wsUrl = target.replace(/^https:/, 'wss:').replace(/^http:/, 'ws:');
+  const hpkePin = envFirst([
+    'GODARK_HPKE_STATIC_PUBLIC_KEY',
+    'GDX_HPKE_STATIC_PUBLIC_KEY',
+    'GDX_HPKE_STATIC_PUBKEY',
+  ]);
+  const ws = new GodarkClient({
+    environment: Environment.Devnet,
+    baseUrl: wsUrl,
+    apiKeyId,
+    privateKey,
+    ...(hpkePin ? { hpkeStaticPublicKeyHex: hpkePin } : {}),
+  });
+  try {
+    await ws.connect();
+    if (!ws.account) {
+      throw new Error('WebSocket login did not return an account');
+    }
+    return ws.account;
+  } finally {
+    await ws.disconnect().catch(() => {});
   }
 }

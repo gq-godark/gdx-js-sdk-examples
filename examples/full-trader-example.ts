@@ -53,8 +53,8 @@ function envTruthy(names: readonly string[]): boolean {
 }
 
 const EDGE_OVERRIDE = envFirst(['GODARK_EDGE_URL', 'GDX_EDGE_URL'], '');
-/** Resolved edge for logging (Testnet default when unset). */
-const EDGE_URL = EDGE_OVERRIDE || 'wss://api.godark-dex.com';
+/** Resolved edge for logging (Devnet default when unset). */
+const EDGE_URL = EDGE_OVERRIDE || 'wss://api.devnet.godark-dex.com';
 
 const tlsSkip = envTruthy(['GODARK_TLS_SKIP_VERIFY', 'GDX_TLS_SKIP_VERIFY']);
 
@@ -136,7 +136,7 @@ function makeClient(): GodarkClient {
     '',
   );
   const common = {
-    environment: Environment.Testnet,
+    environment: Environment.Devnet,
     ...(EDGE_OVERRIDE ? { baseUrl: EDGE_OVERRIDE } : {}),
     ...(hpkePin ? { hpkeStaticPublicKeyHex: hpkePin } : {}),
     transportOptions,

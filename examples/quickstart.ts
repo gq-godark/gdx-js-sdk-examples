@@ -73,7 +73,7 @@ async function main(): Promise<void> {
   const edge = envFirst(['GODARK_EDGE_URL', 'GDX_EDGE_URL']);
   const account = envFirst(['GODARK_ACCOUNT', 'GDX_ACCOUNT']);
   const clientOpts: ConstructorParameters<typeof GodarkClient>[0] = {
-    environment: Environment.Testnet,
+    environment: Environment.Devnet,
     autoReconnect: true,
     onError: (err) => console.warn('SDK (non-fatal):', err.name, err.message),
     ...(edge ? { baseUrl: edge } : {}),
@@ -139,8 +139,6 @@ async function main(): Promise<void> {
     }
     orderId = ack.orderId;
     console.log(`Place OK -- order_id=${ack.orderId} (post-only SELL @ ${sellPx}, mark=${mark})`);
-    const row = await client.getOrderByClientOrderId(clientOrderId);
-    console.log(`getOrderByClientOrderId ${row.orderId} status=${row.status}`);
 
     await sleep(CANCEL_DELAY_MS);
 
